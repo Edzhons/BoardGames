@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using TMPro;
+using UnityEngine.UI;
 
 public class ChooseCharacterScript : MonoBehaviour
 {
@@ -7,9 +9,12 @@ public class ChooseCharacterScript : MonoBehaviour
     int characterIndex;
 
     public GameObject inputField;
+    public TMP_Dropdown playerCountDropdown;
     string characterName;
     public int playerCount = 3;
     public SceneChangerScript sceneChangerScript;
+
+    const string PlayerCountKey = "PlayerCount";
 
     void Awake()
     {
@@ -20,6 +25,7 @@ public class ChooseCharacterScript : MonoBehaviour
         }
 
         characters[characterIndex].SetActive(true);
+        SetupPlayerCountDropdown();
     }
 
     public void NextCharacter()
@@ -45,18 +51,134 @@ public class ChooseCharacterScript : MonoBehaviour
 
     public void Play()
     {
-        characterName = inputField.GetComponent<TMPro.TMP_InputField>().text;
-        if(characterName.Length > 2)
+        if (inputField == null || sceneChangerScript == null)
+        {
+            Debug.LogError("Character selection needs an input field and a scene changer.");
+            return;
+        }
+
+        var nameInput = inputField.GetComponent<TMP_InputField>();
+        if (nameInput == null)
+        {
+            Debug.LogError("The assigned name field does not contain a TextMeshPro input field.");
+            return;
+        }
+
+        characterName = nameInput.text.Trim();
+        if (characterName.Length > 2)
         {
             PlayerPrefs.SetInt("SelectedCharacter", characterIndex);
             PlayerPrefs.SetString("PlayerName", characterName);
             PlayerPrefs.SetInt("PlayerCount", playerCount);
-            // StartCoroutine(sceneChangerScript.Delay("play", characterIndex, characterName, playerCount));
-
+            PlayerPrefs.Save();
+            sceneChangerScript.StartGame(characterIndex, characterName, playerCount);
         }
         else
         {
-            inputField.GetComponent<TMPro.TMP_InputField>().Select();
+            nameInput.Select();
         }
+    }
+
+    void SetupPlayerCountDropdown()
+    {
+        playerCount = Mathf.Clamp(PlayerPrefs.GetInt(PlayerCountKey, playerCount), 1, 7);
+
+        if (playerCountDropdown == null)
+        {
+            Canvas canvas = FindFirstObjectByType<Canvas>();
+            if (canvas == null)
+                return;
+
+            Transform selectionPanel = null;
+            foreach (Transform child in canvas.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == "CharacterSelect")
+                {
+                    selectionPanel = child;
+                    break;
+                }
+            }
+
+            if (selectionPanel == null)
+                selectionPanel = canvas.transform;
+
+            GameObject dropdownObject = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
+            dropdownObject.name = "PlayerCountDropdown";
+            dropdownObject.transform.SetParent(selectionPanel, false);
+
+            RectTransform dropdownRect = dropdownObject.GetComponent<RectTransform>();
+            dropdownRect.anchorMin = new Vector2(0.5f, 0.5f);
+            dropdownRect.anchorMax = new Vector2(0.5f, 0.5f);
+            dropdownRect.pivot = new Vector2(0.5f, 0.5f);
+            dropdownRect.anchoredPosition = new Vector2(-190f, 140f);
+            dropdownRect.sizeDelta = new Vector2(170f, 42f);
+
+            playerCountDropdown = dropdownObject.GetComponent<TMP_Dropdown>();
+            playerCountDropdown.captionText.color = new Color32(255, 246, 225, 255);
+            playerCountDropdown.captionText.fontSize = 20f;
+            playerCountDropdown.itemText.fontSize = 20f;
+
+            Image dropdownBackground = dropdownObject.GetComponent<Image>();
+            dropdownBackground.color = new Color32(47, 36, 57, 255);
+            Image templateBackground = dropdownObject.transform.Find("Template").GetComponent<Image>();
+            templateBackground.color = new Color32(47, 36, 57, 255);
+            playerCountDropdown.itemText.color = new Color32(255, 246, 225, 255);
+
+            var arrowObject = new GameObject("DropdownArrowGlyph", typeof(RectTransform), typeof(TextMeshProUGUI));
+            arrowObject.transform.SetParent(dropdownObject.transform, false);
+            RectTransform arrowRect = arrowObject.GetComponent<RectTransform>();
+            arrowRect.anchorMin = new Vector2(1f, 0f);
+            arrowRect.anchorMax = Vector2.one;
+            arrowRect.pivot = new Vector2(1f, 0.5f);
+            arrowRect.anchoredPosition = new Vector2(-12f, 0f);
+            arrowRect.sizeDelta = new Vector2(24f, 42f);
+            TextMeshProUGUI arrowText = arrowObject.GetComponent<TextMeshProUGUI>();
+            arrowText.text = "▾";
+            arrowText.fontSize = 20f;
+            arrowText.color = new Color32(255, 201, 87, 255);
+            arrowText.alignment = TextAlignmentOptions.Center;
+            arrowText.raycastTarget = false;
+
+            var labelObject = new GameObject("PlayerCountLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelObject.transform.SetParent(selectionPanel, false);
+            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+            labelRect.anchorMin = new Vector2(0.5f, 0.5f);
+            labelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            labelRect.pivot = new Vector2(1f, 0.5f);
+            labelRect.anchoredPosition = new Vector2(-285f, 140f);
+            labelRect.sizeDelta = new Vector2(145f, 42f);
+
+            TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+            label.text = "PLAYERS";
+            label.fontSize = 19f;
+            label.fontStyle = FontStyles.Bold;
+            label.color = new Color32(255, 246, 225, 255);
+            label.alignment = TextAlignmentOptions.MidlineRight;
+            label.raycastTarget = false;
+        }
+
+        playerCountDropdown.ClearOptions();
+        for (int count = 1; count <= 7; count++)
+            playerCountDropdown.options.Add(new TMP_Dropdown.OptionData(count == 1 ? "1 Player" : count + " Players"));
+
+        playerCountDropdown.SetValueWithoutNotify(playerCount - 1);
+        playerCountDropdown.RefreshShownValue();
+        playerCountDropdown.onValueChanged.RemoveListener(OnPlayerCountChanged);
+        playerCountDropdown.onValueChanged.AddListener(OnPlayerCountChanged);
+        UpdateDropdownCaption();
+    }
+
+    void OnPlayerCountChanged(int selectedIndex)
+    {
+        playerCount = Mathf.Clamp(selectedIndex + 1, 1, 7);
+        PlayerPrefs.SetInt(PlayerCountKey, playerCount);
+        PlayerPrefs.Save();
+        UpdateDropdownCaption();
+    }
+
+    void UpdateDropdownCaption()
+    {
+        if (playerCountDropdown != null && playerCountDropdown.captionText != null)
+            playerCountDropdown.captionText.text = playerCount == 1 ? "1 Player" : playerCount + " Players";
     }
 }

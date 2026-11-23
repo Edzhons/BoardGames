@@ -1,33 +1,69 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using System.Collections;
 
 public class SceneChangerScript : MonoBehaviour
 {
+    public SaveLoadScript saveLoadScript;
+    public FadeScript fadeScript;
+    public string gameSceneName = "Circus";
+
     public void ExitGame()
     {
-        StartCoroutine(Exit());
+        StartCoroutine(Delay("quit", -1, string.Empty, -1));
     }
 
-    IEnumerator Exit()
+    // Kept for scenes or UI buttons that use the teacher project's method name.
+    public void CLoseGame()
     {
-        yield return new WaitForSeconds(0.8f);
+        ExitGame();
+    }
 
-        if(UnityEditor.EditorApplication.isPlaying)
+    public void StartGame(int characterIndex, string playerName, int playerCount)
+    {
+        StartCoroutine(Delay("play", characterIndex, playerName, playerCount));
+    }
+
+    public void ToMainMenu()
+    {
+        StartCoroutine(Delay("menu", -1, string.Empty, -1));
+    }
+
+    public IEnumerator Delay(string action, int characterIndex, string playerName, int playerCount)
+    {
+        if (action == "quit")
+        {
+            if (fadeScript != null)
+                yield return fadeScript.FadeOut(0.05f);
+
+#if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
-        else
+#else
             Application.Quit();
+#endif
+            yield break;
+        }
+
+        if (action == "play")
+        {
+            if (saveLoadScript != null)
+                saveLoadScript.SavePlayerData(characterIndex, playerName, playerCount);
+            else
+                SaveLoadScript.SavePlayerSelection(characterIndex, playerName, playerCount);
+
+            if (fadeScript != null)
+                yield return fadeScript.FadeOut(0.05f);
+
+            SceneManager.LoadScene(gameSceneName, LoadSceneMode.Single);
+            yield break;
+        }
+
+        if (action == "menu")
+        {
+            if (fadeScript != null)
+                yield return fadeScript.FadeOut(0.05f);
+
+            SceneManager.LoadScene("MainMenu", LoadSceneMode.Single);
+        }
     }
 }
-
-
-// Fonā jāpievieno animēti mākoņi, kas lidinās apkārt
-/* Jāizstrādā jauna aina priekš Settings ar:
- * 1) Iespēju mainīt mūzikas skaļumu
- * 2) Iespēju mainīt skaņas efektu skaļumu
- * 3) Pārslēgt manuāli dziesmu
- * 4) Mainīt spēles rezulūciju
- * 5) Mainīt spēles kvalitāti
- * 6) Viena paša izdomāta funkcionalitāte
- * 7) Poga, kas atgriež uz galveno izvēlni
- */

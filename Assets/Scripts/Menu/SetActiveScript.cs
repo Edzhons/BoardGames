@@ -9,6 +9,14 @@ public class SetActiveScript : MonoBehaviour
     public void ToggleActiveAfterDelay(float delay)
 
     {
+        if (!gameObject.activeInHierarchy)
+        {
+            if (window2 != null)
+                window2.SetActive(false);
+            gameObject.SetActive(true);
+            return;
+        }
+
         StartCoroutine(ToggleActiveCoroutine(delay));
     }
 
