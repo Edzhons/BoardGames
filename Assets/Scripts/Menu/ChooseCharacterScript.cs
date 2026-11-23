@@ -65,18 +65,15 @@ public class ChooseCharacterScript : MonoBehaviour
         }
 
         characterName = nameInput.text.Trim();
-        if (characterName.Length > 2)
-        {
-            PlayerPrefs.SetInt("SelectedCharacter", characterIndex);
-            PlayerPrefs.SetString("PlayerName", characterName);
-            PlayerPrefs.SetInt("PlayerCount", playerCount);
-            PlayerPrefs.Save();
-            sceneChangerScript.StartGame(characterIndex, characterName, playerCount);
-        }
-        else
-        {
-            nameInput.Select();
-        }
+        if (string.IsNullOrWhiteSpace(characterName))
+            characterName = "Player 1";
+
+        nameInput.text = characterName;
+        PlayerPrefs.SetInt("SelectedCharacter", characterIndex);
+        PlayerPrefs.SetString("PlayerName", characterName);
+        PlayerPrefs.SetInt("PlayerCount", playerCount);
+        PlayerPrefs.Save();
+        sceneChangerScript.StartGame(characterIndex, characterName, playerCount);
     }
 
     void SetupPlayerCountDropdown()

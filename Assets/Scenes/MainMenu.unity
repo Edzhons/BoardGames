@@ -277,7 +277,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 105610275}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 767394285}
+        m_TargetAssemblyTypeName: SetActiveScript, Assembly-CSharp
+        m_MethodName: ToggleActiveAfterDelay
+        m_Mode: 4
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0.3
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &105610275
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4443,7 +4455,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1602871930}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 255394766}
+        m_TargetAssemblyTypeName: ChooseCharacterScript, Assembly-CSharp
+        m_MethodName: Play
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1602871930
 MonoBehaviour:
   m_ObjectHideFlags: 0
