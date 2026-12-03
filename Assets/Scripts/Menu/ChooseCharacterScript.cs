@@ -21,6 +21,8 @@ public class ChooseCharacterScript : MonoBehaviour
     {
         if (GetComponent<MainMenuSettingsController>() == null)
             gameObject.AddComponent<MainMenuSettingsController>();
+        if (GetComponent<MainMenuLeaderboardController>() == null)
+            gameObject.AddComponent<MainMenuLeaderboardController>();
 
         characterIndex = 0;
         foreach (GameObject character in characters)
