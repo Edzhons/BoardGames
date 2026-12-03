@@ -14,6 +14,7 @@ public class ChooseCharacterScript : MonoBehaviour
     string characterName;
     public int playerCount = 3;
     public SceneChangerScript sceneChangerScript;
+    static Sprite selectionStar;
 
     const string PlayerCountKey = "PlayerCount";
 
@@ -33,6 +34,7 @@ public class ChooseCharacterScript : MonoBehaviour
         characters[characterIndex].SetActive(true);
         PrepareNameInput();
         SetupPlayerCountDropdown();
+        BuildSelectionDecorations();
     }
 
     public void NextCharacter()
@@ -238,6 +240,13 @@ public class ChooseCharacterScript : MonoBehaviour
 
             Image dropdownBackground = dropdownObject.GetComponent<Image>();
             dropdownBackground.color = new Color32(62, 45, 70, 255);
+            Transform defaultArrow = dropdownObject.transform.Find("Arrow");
+            if (defaultArrow != null)
+            {
+                Image defaultArrowImage = defaultArrow.GetComponent<Image>();
+                if (defaultArrowImage != null)
+                    defaultArrowImage.color = dropdownBackground.color;
+            }
             Outline dropdownOutline = dropdownObject.AddComponent<Outline>();
             dropdownOutline.effectColor = new Color32(255, 201, 87, 255);
             dropdownOutline.effectDistance = new Vector2(1.5f, 1.5f);
@@ -259,8 +268,9 @@ public class ChooseCharacterScript : MonoBehaviour
             arrowRect.anchoredPosition = new Vector2(-13f, 0f);
             arrowRect.sizeDelta = new Vector2(28f, 44f);
             TextMeshProUGUI arrowText = arrowObject.GetComponent<TextMeshProUGUI>();
-            arrowText.text = "▾";
-            arrowText.fontSize = 14f;
+            arrowText.text = "v";
+            arrowText.fontSize = 19f;
+            arrowText.fontStyle = FontStyles.Bold;
             arrowText.color = new Color32(255, 201, 87, 255);
             arrowText.alignment = TextAlignmentOptions.Center;
             arrowText.raycastTarget = false;
@@ -326,5 +336,77 @@ public class ChooseCharacterScript : MonoBehaviour
     {
         if (playerCountDropdown != null && playerCountDropdown.captionText != null)
             playerCountDropdown.captionText.text = playerCount == 1 ? "1 Player" : playerCount + " Players";
+    }
+
+    void BuildSelectionDecorations()
+    {
+        Transform panel = playerCountDropdown != null ? playerCountDropdown.transform.parent : null;
+        while (panel != null && panel.name != "CharacterSelect") panel = panel.parent;
+        if (panel == null || panel.Find("Character selection marquee") != null) return;
+
+        Transform stage = panel.Find("Stage");
+        if (stage != null)
+            foreach (Transform tile in stage)
+                tile.gameObject.SetActive(tile.name == "Tile1");
+
+        var root = new GameObject("Character selection marquee", typeof(RectTransform));
+        root.transform.SetParent(panel, false);
+        root.transform.SetAsFirstSibling();
+        RectTransform rootRect = root.GetComponent<RectTransform>();
+        rootRect.anchorMin = rootRect.anchorMax = new Vector2(.5f, .5f);
+        rootRect.anchoredPosition = Vector2.zero;
+        rootRect.sizeDelta = Vector2.one;
+
+        SelectionPanel(root.transform, "Cream frame", Vector2.zero, new Vector2(1110, 810), new Color32(255, 242, 207, 255));
+        var card = SelectionPanel(root.transform, "Golden selection backdrop", Vector2.zero, new Vector2(1092, 792), new Color32(244, 198, 49, 250));
+        card.AddComponent<Outline>().effectColor = new Color32(255, 255, 220, 180);
+        var shadow = card.AddComponent<Shadow>(); shadow.effectColor = new Color(0, 0, 0, .22f); shadow.effectDistance = new Vector2(0, -6);
+
+        SelectionPanel(root.transform, "Green marquee header", new Vector2(0, 326), new Vector2(620, 86), new Color32(132, 210, 52, 255));
+        SelectionLabel(root.transform, "CHOOSE YOUR CHAMPION", new Vector2(0, 333), new Vector2(590, 45), 32, new Color32(155, 43, 31, 255), FontStyles.Bold);
+        SelectionLabel(root.transform, "STEP RIGHT UP AND PICK YOUR RACER", new Vector2(0, 287), new Vector2(590, 30), 16, new Color32(76, 63, 31, 255), FontStyles.Bold);
+
+        for (int i = 0; i < 9; i++)
+        {
+            float x = -220 + i * 55f;
+            var bulb = SelectionPanel(root.transform, "Marquee bulb " + i, new Vector2(x, 382), new Vector2(12, 12),
+                i % 3 == 0 ? new Color32(255, 233, 142, 255) : i % 3 == 1 ? new Color32(242, 113, 81, 255) : new Color32(255, 255, 225, 255));
+            bulb.GetComponent<Image>().sprite = GetSelectionStar();
+        }
+
+        SelectionLabel(root.transform, "CHOOSE A CHARACTER  |  ENTER A NAME  |  START THE SHOW", new Vector2(0, -365), new Vector2(850, 30), 16, new Color32(87, 63, 34, 255), FontStyles.Bold);
+    }
+
+    GameObject SelectionPanel(Transform parent, string name, Vector2 position, Vector2 size, Color color)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image)); go.transform.SetParent(parent, false);
+        var rect = go.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f); rect.anchoredPosition = position; rect.sizeDelta = size;
+        var image = go.GetComponent<Image>(); image.color = color; image.raycastTarget = false; return go;
+    }
+
+    void SelectionLabel(Transform parent, string value, Vector2 position, Vector2 size, float fontSize, Color color, FontStyles style)
+    {
+        var go = new GameObject(value, typeof(RectTransform), typeof(TextMeshProUGUI)); go.transform.SetParent(parent, false);
+        var rect = go.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f); rect.anchoredPosition = position; rect.sizeDelta = size;
+        var label = go.GetComponent<TextMeshProUGUI>(); label.font = TMP_Settings.defaultFontAsset; label.text = value; label.fontSize = fontSize; label.color = color; label.fontStyle = style; label.alignment = TextAlignmentOptions.Center; label.raycastTarget = false;
+    }
+
+    Sprite GetSelectionStar()
+    {
+        if (selectionStar != null) return selectionStar;
+        const int size = 64;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false, true) { name = "Marquee star texture", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        var points = new Vector2[10];
+        for (int i = 0; i < points.Length; i++) { float a = i * Mathf.PI / 5f - Mathf.PI / 2f; float r = i % 2 == 0 ? 29f : 12f; points[i] = new Vector2(32 + Mathf.Cos(a) * r, 32 + Mathf.Sin(a) * r); }
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+        {
+            bool inside = false;
+            for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+                if ((points[i].y > y) != (points[j].y > y) && x < (points[j].x - points[i].x) * (y - points[i].y) / (points[j].y - points[i].y) + points[i].x) inside = !inside;
+            pixels[y * size + x] = inside ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+        }
+        texture.SetPixels32(pixels); texture.Apply(false, true);
+        selectionStar = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), size); return selectionStar;
     }
 }

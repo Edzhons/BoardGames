@@ -61,24 +61,21 @@ public sealed class CircusGameController : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) TogglePause();
         if (timerLabel != null && !winner) timerLabel.text = TimeSpan.FromSeconds(Time.time - startedAt).ToString(@"mm\:ss");
-        if (gameCamera != null && tokens.Count > 0) {
-            Vector3 target = tokens[Mathf.Clamp(active, 0, tokens.Count - 1)].position;
-            Vector3 desired = target + new Vector3(8.5f, 9.5f, -12f);
-            gameCamera.transform.position = Vector3.Lerp(gameCamera.transform.position, desired, Time.deltaTime * 1.6f);
-            gameCamera.transform.rotation = Quaternion.Slerp(gameCamera.transform.rotation, Quaternion.LookRotation(target + Vector3.up * 0.6f - gameCamera.transform.position), Time.deltaTime * 2f);
-        }
     }
 
     void ConfigureCamera()
     {
-        gameCamera.orthographic = false; gameCamera.fieldOfView = 48f; gameCamera.nearClipPlane = 0.1f; gameCamera.farClipPlane = 250f;
-        gameCamera.clearFlags = CameraClearFlags.SolidColor; gameCamera.backgroundColor = new Color32(9,24,49,255);
-        gameCamera.transform.SetPositionAndRotation(new Vector3(8f,13f,-17f), Quaternion.Euler(32f,-15f,0f));
+        gameCamera.orthographic = false; gameCamera.fieldOfView = 40f; gameCamera.nearClipPlane = 0.1f; gameCamera.farClipPlane = 250f;
+        gameCamera.clearFlags = CameraClearFlags.Skybox; gameCamera.backgroundColor = new Color32(38,34,72,255);
+        Vector3 lookAt = new Vector3(0f,1f,0f);
+        gameCamera.transform.SetPositionAndRotation(lookAt + new Vector3(0f,18f,-26f), Quaternion.LookRotation(lookAt-(lookAt+new Vector3(0f,18f,-26f)),Vector3.up));
     }
 
     void ConfigureLighting()
     {
         RenderSettings.ambientLight = new Color32(118,145,183,255); RenderSettings.ambientIntensity = 1.05f;
+        var skyShader=Shader.Find("Skybox/Procedural");
+        if(skyShader!=null){var sky=new Material(skyShader);sky.SetFloat("_SunDisk",0f);sky.SetFloat("_AtmosphereThickness",.75f);sky.SetFloat("_Exposure",.65f);sky.SetColor("_SkyTint",new Color32(123,102,173,255));sky.SetColor("_GroundColor",new Color32(24,29,55,255));RenderSettings.skybox=sky;}
         var light = FindFirstObjectByType<Light>();
         if (light == null) light = new GameObject("Circus Key Light").AddComponent<Light>();
         light.type = LightType.Directional; light.color = new Color32(255,226,190,255); light.intensity = 1.4f;
@@ -87,37 +84,83 @@ public sealed class CircusGameController : MonoBehaviour
 
     void BuildPlatforms()
     {
-        var ground = Create("Midnight ocean", PrimitiveType.Plane, new Vector3(0,-8,0), new Vector3(120,1,120), new Color32(12,46,74,255));
-        var water = ground.GetComponent<Renderer>(); water.material = MakeMaterial(new Color32(16,65,91,255));
+        var ground = Create("Midnight lagoon", PrimitiveType.Plane, new Vector3(0,-6,0), new Vector3(4.8f,1,4.8f), new Color32(20,35,67,255));
+        ground.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color32(20,35,67,255));
         for (int i=0;i<=finishSpace;i++)
         {
-            // Alternating offsets make a winding, readable route with a real gap between every island.
-            float x = i * 3.05f;
-            float z = Mathf.Sin(i * 0.72f) * 2.15f;
-            float y = 0.25f + Mathf.Sin(i * 0.41f) * 0.75f;
+            int row=i/7,col=i%7;if(row%2==1)col=6-col;
+            float x=(col-3)*2.65f;
+            float z=(row-1)*3.05f;
+            float y=.22f+Mathf.Sin(i*.53f)*.16f;
             Vector3 p = new Vector3(x,y,z); spaces.Add(p);
-            var island=Create("Platform " + (i+1),PrimitiveType.Cube,p,new Vector3(2.15f,0.42f,2.7f),new Color32(69,67,81,255));
-            island.transform.rotation=Quaternion.Euler(0,Mathf.Sin(i*.55f)*7f,0);
-            var top=Create("Platform top " + (i+1),PrimitiveType.Cube,p+Vector3.up*.235f,new Vector3(2.02f,.08f,2.57f),SpaceColor(i));
-            top.transform.rotation=island.transform.rotation;
-            if (i%4==0 || i==finishSpace) {
-                Create("Platform trim " + (i+1),PrimitiveType.Cube,p+new Vector3(0,-.17f,0),new Vector3(2.2f,.09f,2.75f),new Color32(190,135,90,255)).transform.rotation=island.transform.rotation;
-            }
-            if (i>0 && i%5==0) Create("Checkpoint pennant " + i,PrimitiveType.Sphere,p+Vector3.up*1.25f,new Vector3(.35f,.48f,.35f),new Color32(255,221,100,255));
-            if (i==4 || i==9 || i==14) Create("Lucky star " + i,PrimitiveType.Sphere,p+Vector3.up*.72f,new Vector3(.38f,.38f,.38f),new Color32(255,217,92,255));
-            if (i==7 || i==12 || i==17) Create("Trap marker " + i,PrimitiveType.Cylinder,p+Vector3.up*.31f,new Vector3(.55f,.08f,.55f),new Color32(210,86,103,255));
+            var island=Create("Platform " + (i+1),PrimitiveType.Cube,p,new Vector3(2.42f,.42f,2.36f),new Color32(53,45,68,255));
+            var top=Create("Platform top " + (i+1),PrimitiveType.Cube,p+Vector3.up*.235f,new Vector3(2.28f,.08f,2.22f),SpaceColor(i));
+            string effect=IsLucky(i)?"+2":IsTrap(i)?"-2":(i+1).ToString("00");
+            Color ink=IsLucky(i)?new Color32(58,91,45,255):IsTrap(i)?new Color32(255,244,226,255):new Color32(247,238,218,255);
+            CreateTileLabel(i,effect,ink);
         }
-        for (int i=0;i<34;i++) {
-            float x=(i*19.73f)%(finishSpace*3.05f+12f)-4f; float z=(i*23.91f)%42f-20f;
-            if (x < finishSpace*3.05f && Mathf.Abs(z-Mathf.Sin(x/3.05f*.72f)*2.15f)<4f) continue;
-            var star=Create("Distant carnival light",PrimitiveType.Sphere,new Vector3(x,-2.5f,z),Vector3.one*.13f,i%2==0?new Color32(255,191,91,255):new Color32(108,210,226,255));
+        for(int i=0;i<finishSpace;i++)
+        {
+            Vector3 a=spaces[i],b=spaces[i+1],flat=new Vector3(b.x-a.x,0f,b.z-a.z);
+            var path=Create("Island path " +(i+1),PrimitiveType.Cube,(a+b)*.5f+Vector3.up*.08f,new Vector3(flat.magnitude+.18f,.12f,.34f),new Color32(117,94,133,255));
+            path.transform.rotation=Quaternion.FromToRotation(Vector3.right,flat.normalized);
         }
-        Create("Start arch left",PrimitiveType.Cylinder,spaces[0]+new Vector3(-.6f,1.3f,0),new Vector3(.13f,2.5f,.13f),new Color32(244,181,80,255));
-        Create("Start arch right",PrimitiveType.Cylinder,spaces[0]+new Vector3(.6f,1.3f,0),new Vector3(.13f,2.5f,.13f),new Color32(244,181,80,255));
-        Create("Finish beacon",PrimitiveType.Cylinder,spaces[finishSpace]+Vector3.up*1.45f,new Vector3(.16f,2.8f,.16f),new Color32(255,215,100,255));
+        BuildCarnivalBackdrop();
+        BuildGate(0,"START",new Color32(255,209,111,255));
+        BuildGate(finishSpace,"FINISH",new Color32(255,137,123,255));
     }
 
-    Color SpaceColor(int i) { if(i==0)return new Color32(68,177,128,255); if(i==finishSpace)return new Color32(221,166,77,255); if(i==4||i==9||i==14)return new Color32(104,161,112,255); if(i==7||i==12||i==17)return new Color32(161,82,91,255); return i%2==0?new Color32(121,113,119,255):new Color32(139,126,123,255); }
+    void CreateTileLabel(int index,string value,Color color)
+    {
+        Vector3 position=spaces[index]+Vector3.up*.34f;
+        if(IsLucky(index)||IsTrap(index))
+            Create("Tile effect marker "+(index+1),PrimitiveType.Cylinder,position-Vector3.up*.14f,new Vector3(.68f,.04f,.68f),IsLucky(index)?new Color32(255,210,91,255):new Color32(195,68,82,255));
+        var label=new GameObject(IsLucky(index)||IsTrap(index)?"Tile effect label "+(index+1):"Tile number "+(index+1),typeof(TextMeshPro));
+        label.transform.position=position;label.transform.rotation=Quaternion.LookRotation(Vector3.down,Vector3.forward);
+        var rect=label.GetComponent<RectTransform>();rect.sizeDelta=new Vector2(1.5f,.8f);
+        var tmp=label.GetComponent<TextMeshPro>();tmp.font=TMP_Settings.defaultFontAsset;tmp.text=value;tmp.fontSize=IsLucky(index)||IsTrap(index)?18:12;tmp.fontStyle=FontStyles.Bold;tmp.alignment=TextAlignmentOptions.Center;tmp.textWrappingMode=TextWrappingModes.NoWrap;tmp.color=color;tmp.outlineWidth=.12f;tmp.outlineColor=new Color32(36,31,49,255);
+    }
+
+    void BuildCarnivalBackdrop()
+    {
+        BuildFerrisWheel(0f,12f,new Color32(103,87,135,255),new Color32(238,175,89,255));
+        for(int i=0;i<13;i++)
+        {
+            float x=-8f+i*(16f/12f);Vector3 bulb=new Vector3(x,7.8f+Mathf.Sin(i*Mathf.PI/12f)*.9f,10.5f);
+            Color color=i%3==0?new Color32(255,193,111,255):i%3==1?new Color32(245,124,132,255):new Color32(105,208,204,255);
+            Create("Carnival light "+i,PrimitiveType.Sphere,bulb,Vector3.one*.17f,color);
+        }
+    }
+
+    void BuildFerrisWheel(float x,float z,Color rimColor,Color cabinColor)
+    {
+        const int segments=24;const float radius=3.35f;const float centerY=4.2f;Vector3 center=new Vector3(x,centerY,z);
+        for(int i=0;i<segments;i++)
+        {
+            float a=i*Mathf.PI*2f/segments,b=(i+1)*Mathf.PI*2f/segments;
+            Vector3 p1=center+new Vector3(Mathf.Cos(a)*radius,Mathf.Sin(a)*radius,0f),p2=center+new Vector3(Mathf.Cos(b)*radius,Mathf.Sin(b)*radius,0f);
+            CreateBeam("Ferris wheel rim",p1,p2,.075f,rimColor);
+            if(i%4==0){CreateBeam("Ferris wheel spoke",center,p1,.045f,new Color32(229,192,145,255));Create("Ferris wheel gondola",PrimitiveType.Sphere,p1+Vector3.down*.18f,Vector3.one*.34f,cabinColor);}
+        }
+        CreateBeam("Ferris wheel support A",new Vector3(x-1.6f,-5.8f,z),center,.14f,new Color32(71,61,97,255));
+        CreateBeam("Ferris wheel support B",new Vector3(x+1.6f,-5.8f,z),center,.14f,new Color32(71,61,97,255));
+        CreateBeam("Ferris wheel base",new Vector3(x-2.2f,-5.8f,z),new Vector3(x+2.2f,-5.8f,z),.22f,new Color32(222,164,92,255));
+    }
+
+    void BuildGate(int index,string title,Color color)
+    {
+        Vector3 p=spaces[index];
+        Create("Gate post left "+title,PrimitiveType.Cube,p+new Vector3(-.9f,.9f,0f),new Vector3(.16f,1.8f,.2f),color);
+        Create("Gate post right "+title,PrimitiveType.Cube,p+new Vector3(.9f,.9f,0f),new Vector3(.16f,1.8f,.2f),color);
+        Create("Gate crossbar "+title,PrimitiveType.Cube,p+Vector3.up*1.8f,new Vector3(2f,.22f,.24f),color);
+    }
+
+    void CreateBeam(string name,Vector3 start,Vector3 end,float radius,Color color)
+    {
+        Vector3 delta=end-start;var beam=Create(name,PrimitiveType.Cylinder,(start+end)*.5f,new Vector3(radius,delta.magnitude*.5f,radius),color);beam.transform.rotation=Quaternion.FromToRotation(Vector3.up,delta.normalized);
+    }
+
+    Color SpaceColor(int i) { if(i==0)return new Color32(84,181,117,255); if(i==finishSpace)return new Color32(231,174,80,255); if(IsLucky(i))return new Color32(153,190,91,255); if(IsTrap(i))return new Color32(190,91,101,255); return i%2==0?new Color32(102,91,131,255):new Color32(77,114,128,255); }
     GameObject Create(string name,PrimitiveType type,Vector3 position,Vector3 scale,Color color) { var o=GameObject.CreatePrimitive(type); o.name=name;o.transform.position=position;o.transform.localScale=scale;o.GetComponent<Renderer>().sharedMaterial=MakeMaterial(color); worldPieces.Add(o);return o; }
     Material MakeMaterial(Color color) { int key=color.GetHashCode();if(materials.TryGetValue(key,out var existing))return existing;var shader=Shader.Find("Universal Render Pipeline/Lit"); if(shader==null)shader=Shader.Find("Standard"); var m=new Material(shader);m.color=color;materials[key]=m;return m; }
 
@@ -129,10 +172,10 @@ public sealed class CircusGameController : MonoBehaviour
             int character=(first+i)%7; var root=new GameObject("Racer " +(i+1)+" - "+(i==0?firstName:"Player "+(i+1)));
             var sprite=root.AddComponent<SpriteRenderer>(); if(characterSprites!=null && characterSprites.Length>character)sprite.sprite=characterSprites[character];
             if(sprite.sprite==null) { sprite.sprite=CreateFallbackSprite(Colors[i]); }
-            sprite.sortingOrder=10; root.transform.localScale=Vector3.one*.31f;
+            sprite.sortingOrder=10; root.transform.localScale=Vector3.one*.52f;
             Animator animator=null;
             if(characterAnimations!=null&&characterAnimations.Length>character&&characterAnimations[character]!=null) { animator=root.AddComponent<Animator>();animator.runtimeAnimatorController=characterAnimations[character]; }
-            root.transform.position=spaces[0]+new Vector3((i%3-1)*.52f,.8f,Mathf.Floor(i/3)*.65f);
+            root.transform.position=spaces[0]+(i==0?new Vector3(-.78f,.8f,-.58f):new Vector3((i%3-1)*.52f,.8f,Mathf.Floor(i/3)*.65f));
             racers.Add(new Racer{name=i==0?firstName:"Player "+(i+1),character=character,space=0,color=Colors[i],visual=root.transform,animator=animator});tokens.Add(root.transform);
         }
     }
@@ -147,7 +190,7 @@ public sealed class CircusGameController : MonoBehaviour
         Panel(root,"Top banner",new Vector2(0,472),new Vector2(1920,136),new Color32(8,18,34,238));
         Panel(root,"Header gold rule",new Vector2(0,403),new Vector2(1920,3),new Color32(224,169,88,220));
         Text(root,"Title","CIRCUS ISLANDS",38,new Color32(255,226,174,255),new Vector2(0,493),new Vector2(700,54),TextAlignmentOptions.Center,FontStyles.Bold);
-        Text(root,"How to play","ROLL THE DICE  ·  RACE ACROSS THE ISLANDS  ·  FIND LUCKY STARS  ·  AVOID TRAPS",20,new Color32(205,216,231,255),new Vector2(0,448),new Vector2(1360,36),TextAlignmentOptions.Center,FontStyles.Bold);
+        Text(root,"How to play","GOLD STAR  +2 SPACES     •     RED TRAP  -2 SPACES     •     REACH THE FINISH",20,new Color32(255,221,159,255),new Vector2(0,448),new Vector2(1360,36),TextAlignmentOptions.Center,FontStyles.Bold);
         var rosterCard=Panel(root,"Racers card",new Vector2(-750,26),new Vector2(350,500),new Color32(9,22,39,255));StyleCard(rosterCard);
         Text(root,"Racers eyebrow","THE LINEUP",17,new Color32(232,180,99,255),new Vector2(-750,225),new Vector2(290,28),TextAlignmentOptions.Center,FontStyles.Bold);
         Text(root,"Racers heading","RACERS",34,new Color32(255,239,213,255),new Vector2(-750,187),new Vector2(290,42),TextAlignmentOptions.Center,FontStyles.Bold);
