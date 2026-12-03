@@ -18,6 +18,9 @@ public class ChooseCharacterScript : MonoBehaviour
 
     void Awake()
     {
+        if (GetComponent<MainMenuSettingsController>() == null)
+            gameObject.AddComponent<MainMenuSettingsController>();
+
         characterIndex = 0;
         foreach (GameObject character in characters)
         {
