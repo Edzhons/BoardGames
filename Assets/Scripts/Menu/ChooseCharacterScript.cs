@@ -85,12 +85,8 @@ public class ChooseCharacterScript : MonoBehaviour
 
         if (playerCountDropdown == null)
         {
-            Canvas canvas = FindFirstObjectByType<Canvas>();
-            if (canvas == null)
-                return;
-
             Transform selectionPanel = null;
-            foreach (Transform child in canvas.GetComponentsInChildren<Transform>(true))
+            foreach (Transform child in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (child.name == "CharacterSelect")
                 {
@@ -100,7 +96,10 @@ public class ChooseCharacterScript : MonoBehaviour
             }
 
             if (selectionPanel == null)
-                selectionPanel = canvas.transform;
+            {
+                Debug.LogError("Could not find the CharacterSelect panel for the player-count dropdown.");
+                return;
+            }
 
             GameObject dropdownObject = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
             dropdownObject.name = "PlayerCountDropdown";
@@ -155,6 +154,26 @@ public class ChooseCharacterScript : MonoBehaviour
             label.color = new Color32(255, 246, 225, 255);
             label.alignment = TextAlignmentOptions.MidlineRight;
             label.raycastTarget = false;
+        }
+
+        // Keep the control inside the dressing screen even if it was assigned in the Inspector.
+        Transform characterSelect = playerCountDropdown.transform;
+        while (characterSelect != null && characterSelect.name != "CharacterSelect")
+            characterSelect = characterSelect.parent;
+
+        if (characterSelect == null)
+        {
+            foreach (Transform child in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (child.name == "CharacterSelect")
+                {
+                    characterSelect = child;
+                    break;
+                }
+            }
+
+            if (characterSelect != null)
+                playerCountDropdown.transform.SetParent(characterSelect, false);
         }
 
         playerCountDropdown.ClearOptions();
