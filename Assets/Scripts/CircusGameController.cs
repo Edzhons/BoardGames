@@ -192,7 +192,9 @@ public sealed class CircusGameController : MonoBehaviour
         musicButton=Button(modal.transform,"Music selection","",new Vector2(0,-132),new Vector2(340,48),new Color32(80,113,151,255),CycleMusic);UpdateMusicLabel();
         qualityButton=Button(modal.transform,"Quality","",new Vector2(0,-190),new Vector2(340,48),new Color32(92,112,139,255),CycleQuality);UpdateQualityLabel();
         Text(modal.transform,"Move duration label","PLAYER MOVE SPEED",15,Color.white,new Vector2(-105,-247),new Vector2(215,38),TextAlignmentOptions.Center,FontStyles.Bold);
-        moveSpeedSlider=CreateSlider(modal.transform,"Move duration",new Vector2(130,-247),.12f,.42f,PlayerPrefs.GetFloat("MoveDuration",.22f),v=>{moveDuration=v;PlayerPrefs.SetFloat("MoveDuration",v);});
+        const float fastestDuration=.12f, slowestDuration=.42f;
+        float savedDuration=Mathf.Clamp(PlayerPrefs.GetFloat("MoveDuration",.22f),fastestDuration,slowestDuration);
+        moveSpeedSlider=CreateSlider(modal.transform,"Player move speed",new Vector2(130,-247),fastestDuration,slowestDuration,fastestDuration+slowestDuration-savedDuration,v=>{moveDuration=fastestDuration+slowestDuration-v;PlayerPrefs.SetFloat("MoveDuration",moveDuration);});
         Button(modal.transform,"Pause main menu","MAIN MENU",new Vector2(-92,-305),new Vector2(210,46),new Color32(171,93,76,255),ReturnToMenu);
         Button(modal.transform,"Close overlay","CONTINUE",new Vector2(137,-305),new Vector2(240,46),new Color32(75,156,111,255),TogglePause);
         leaderboardPage=new GameObject("Leaderboard page",typeof(RectTransform),typeof(Image));leaderboardPage.transform.SetParent(modal.transform,false);var pageRect=leaderboardPage.GetComponent<RectTransform>();pageRect.anchorMin=Vector2.zero;pageRect.anchorMax=Vector2.one;pageRect.offsetMin=pageRect.offsetMax=Vector2.zero;leaderboardPage.GetComponent<Image>().color=new Color32(12,21,36,255);
