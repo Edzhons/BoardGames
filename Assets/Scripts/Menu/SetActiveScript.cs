@@ -14,6 +14,12 @@ public class SetActiveScript : MonoBehaviour
             if (window2 != null)
                 window2.SetActive(false);
             gameObject.SetActive(true);
+            if (gameObject.name == "CharacterSelect")
+            {
+                var characterSelection = FindFirstObjectByType<ChooseCharacterScript>();
+                if (characterSelection != null)
+                    characterSelection.BeginSelection();
+            }
             return;
         }
 

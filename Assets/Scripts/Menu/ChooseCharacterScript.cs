@@ -10,6 +10,7 @@ public class ChooseCharacterScript : MonoBehaviour
 
     public GameObject inputField;
     public TMP_Dropdown playerCountDropdown;
+    GameObject nameWarning;
     string characterName;
     public int playerCount = 3;
     public SceneChangerScript sceneChangerScript;
@@ -28,6 +29,7 @@ public class ChooseCharacterScript : MonoBehaviour
         }
 
         characters[characterIndex].SetActive(true);
+        PrepareNameInput();
         SetupPlayerCountDropdown();
     }
 
@@ -69,14 +71,113 @@ public class ChooseCharacterScript : MonoBehaviour
 
         characterName = nameInput.text.Trim();
         if (string.IsNullOrWhiteSpace(characterName))
-            characterName = "Player 1";
+        {
+            nameInput.SetTextWithoutNotify(string.Empty);
+            if (nameInput.placeholder is TMP_Text placeholder)
+            {
+                placeholder.text = "Name is required";
+                placeholder.color = new Color32(190, 35, 48, 255);
+                placeholder.fontStyle = FontStyles.Bold;
+            }
 
+            ShowNameWarning();
+            nameInput.ActivateInputField();
+            return;
+        }
+
+        HideNameWarning();
         nameInput.text = characterName;
         PlayerPrefs.SetInt("SelectedCharacter", characterIndex);
         PlayerPrefs.SetString("PlayerName", characterName);
         PlayerPrefs.SetInt("PlayerCount", playerCount);
         PlayerPrefs.Save();
         sceneChangerScript.StartGame(characterIndex, characterName, playerCount);
+    }
+
+    public void BeginSelection()
+    {
+        if (inputField == null)
+            return;
+
+        var nameInput = inputField.GetComponent<TMP_InputField>();
+        if (nameInput == null)
+            return;
+
+        nameInput.SetTextWithoutNotify(string.Empty);
+        HideNameWarning();
+        if (nameInput.placeholder is TMP_Text placeholder)
+        {
+            placeholder.text = "Enter name";
+            placeholder.color = new Color32(50, 50, 50, 128);
+            placeholder.fontStyle = FontStyles.Italic;
+        }
+    }
+
+    void PrepareNameInput()
+    {
+        if (inputField == null)
+            return;
+
+        var nameInput = inputField.GetComponent<TMP_InputField>();
+        if (nameInput != null)
+        {
+            nameInput.onValueChanged.RemoveListener(OnNameEdited);
+            nameInput.onValueChanged.AddListener(OnNameEdited);
+        }
+    }
+
+    void ShowNameWarning()
+    {
+        if (nameWarning == null)
+        {
+            nameWarning = new GameObject("NameRequiredWarning", typeof(RectTransform), typeof(Image), typeof(Outline));
+            nameWarning.transform.SetParent(inputField.transform, false);
+
+            RectTransform warningRect = nameWarning.GetComponent<RectTransform>();
+            warningRect.anchorMin = new Vector2(0.5f, 0.5f);
+            warningRect.anchorMax = new Vector2(0.5f, 0.5f);
+            warningRect.anchoredPosition = new Vector2(0f, -48f);
+            warningRect.sizeDelta = new Vector2(310f, 36f);
+
+            Image warningImage = nameWarning.GetComponent<Image>();
+            warningImage.color = new Color32(91, 20, 32, 245);
+            warningImage.raycastTarget = false;
+
+            Outline warningOutline = nameWarning.GetComponent<Outline>();
+            warningOutline.effectColor = new Color32(255, 91, 104, 255);
+            warningOutline.effectDistance = new Vector2(2f, 2f);
+
+            var messageObject = new GameObject("Message", typeof(RectTransform), typeof(TextMeshProUGUI));
+            messageObject.transform.SetParent(nameWarning.transform, false);
+            RectTransform messageRect = messageObject.GetComponent<RectTransform>();
+            messageRect.anchorMin = Vector2.zero;
+            messageRect.anchorMax = Vector2.one;
+            messageRect.offsetMin = new Vector2(8f, 2f);
+            messageRect.offsetMax = new Vector2(-8f, -2f);
+
+            TextMeshProUGUI message = messageObject.GetComponent<TextMeshProUGUI>();
+            message.font = TMP_Settings.defaultFontAsset;
+            message.text = "TYPE A NICKNAME TO CONTINUE";
+            message.fontSize = 15f;
+            message.fontStyle = FontStyles.Bold;
+            message.color = Color.white;
+            message.alignment = TextAlignmentOptions.Center;
+            message.raycastTarget = false;
+        }
+
+        nameWarning.SetActive(true);
+    }
+
+    void OnNameEdited(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+            HideNameWarning();
+    }
+
+    void HideNameWarning()
+    {
+        if (nameWarning != null)
+            nameWarning.SetActive(false);
     }
 
     void SetupPlayerCountDropdown()
