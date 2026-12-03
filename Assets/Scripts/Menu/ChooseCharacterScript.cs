@@ -105,23 +105,47 @@ public class ChooseCharacterScript : MonoBehaviour
             dropdownObject.name = "PlayerCountDropdown";
             dropdownObject.transform.SetParent(selectionPanel, false);
 
+            var cardObject = new GameObject("PlayerCountCard", typeof(RectTransform), typeof(Image), typeof(Outline));
+            cardObject.transform.SetParent(selectionPanel, false);
+            RectTransform cardRect = cardObject.GetComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRect.anchoredPosition = new Vector2(-125f, -237f);
+            cardRect.sizeDelta = new Vector2(260f, 100f);
+            cardObject.transform.SetAsFirstSibling();
+            Image cardImage = cardObject.GetComponent<Image>();
+            cardImage.color = new Color32(38, 29, 48, 225);
+            cardImage.raycastTarget = false;
+            Outline cardOutline = cardObject.GetComponent<Outline>();
+            cardOutline.effectColor = new Color32(255, 201, 87, 255);
+            cardOutline.effectDistance = new Vector2(2f, 2f);
+
             RectTransform dropdownRect = dropdownObject.GetComponent<RectTransform>();
             dropdownRect.anchorMin = new Vector2(0.5f, 0.5f);
             dropdownRect.anchorMax = new Vector2(0.5f, 0.5f);
             dropdownRect.pivot = new Vector2(0.5f, 0.5f);
-            dropdownRect.anchoredPosition = new Vector2(-190f, 140f);
-            dropdownRect.sizeDelta = new Vector2(170f, 42f);
+            dropdownRect.anchoredPosition = new Vector2(-125f, -251f);
+            dropdownRect.sizeDelta = new Vector2(220f, 46f);
 
             playerCountDropdown = dropdownObject.GetComponent<TMP_Dropdown>();
             playerCountDropdown.captionText.color = new Color32(255, 246, 225, 255);
-            playerCountDropdown.captionText.fontSize = 20f;
-            playerCountDropdown.itemText.fontSize = 20f;
+            playerCountDropdown.captionText.fontSize = 22f;
+            playerCountDropdown.captionText.fontStyle = FontStyles.Bold;
+            playerCountDropdown.itemText.fontSize = 19f;
 
             Image dropdownBackground = dropdownObject.GetComponent<Image>();
-            dropdownBackground.color = new Color32(47, 36, 57, 255);
-            Image templateBackground = dropdownObject.transform.Find("Template").GetComponent<Image>();
-            templateBackground.color = new Color32(47, 36, 57, 255);
+            dropdownBackground.color = new Color32(62, 45, 70, 255);
+            Outline dropdownOutline = dropdownObject.AddComponent<Outline>();
+            dropdownOutline.effectColor = new Color32(255, 201, 87, 255);
+            dropdownOutline.effectDistance = new Vector2(1.5f, 1.5f);
+            dropdownObject.transform.SetAsLastSibling();
+            Transform template = dropdownObject.transform.Find("Template");
+            Image templateBackground = template.GetComponent<Image>();
+            templateBackground.color = new Color32(38, 29, 48, 255);
             playerCountDropdown.itemText.color = new Color32(255, 246, 225, 255);
+            Transform itemBackground = template.Find("Viewport/Content/Item/Item Background");
+            if (itemBackground != null)
+                itemBackground.GetComponent<Image>().color = new Color32(111, 73, 91, 255);
 
             var arrowObject = new GameObject("DropdownArrowGlyph", typeof(RectTransform), typeof(TextMeshProUGUI));
             arrowObject.transform.SetParent(dropdownObject.transform, false);
@@ -129,11 +153,11 @@ public class ChooseCharacterScript : MonoBehaviour
             arrowRect.anchorMin = new Vector2(1f, 0f);
             arrowRect.anchorMax = Vector2.one;
             arrowRect.pivot = new Vector2(1f, 0.5f);
-            arrowRect.anchoredPosition = new Vector2(-12f, 0f);
-            arrowRect.sizeDelta = new Vector2(24f, 42f);
+            arrowRect.anchoredPosition = new Vector2(-13f, 0f);
+            arrowRect.sizeDelta = new Vector2(28f, 44f);
             TextMeshProUGUI arrowText = arrowObject.GetComponent<TextMeshProUGUI>();
             arrowText.text = "▾";
-            arrowText.fontSize = 20f;
+            arrowText.fontSize = 14f;
             arrowText.color = new Color32(255, 201, 87, 255);
             arrowText.alignment = TextAlignmentOptions.Center;
             arrowText.raycastTarget = false;
@@ -143,16 +167,16 @@ public class ChooseCharacterScript : MonoBehaviour
             RectTransform labelRect = labelObject.GetComponent<RectTransform>();
             labelRect.anchorMin = new Vector2(0.5f, 0.5f);
             labelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            labelRect.pivot = new Vector2(1f, 0.5f);
-            labelRect.anchoredPosition = new Vector2(-285f, 140f);
-            labelRect.sizeDelta = new Vector2(145f, 42f);
+            labelRect.pivot = new Vector2(0.5f, 0.5f);
+            labelRect.anchoredPosition = new Vector2(-125f, -218f);
+            labelRect.sizeDelta = new Vector2(220f, 28f);
 
             TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
-            label.text = "PLAYERS";
-            label.fontSize = 19f;
+            label.text = "NUMBER OF PLAYERS";
+            label.fontSize = 17f;
             label.fontStyle = FontStyles.Bold;
-            label.color = new Color32(255, 246, 225, 255);
-            label.alignment = TextAlignmentOptions.MidlineRight;
+            label.color = new Color32(255, 201, 87, 255);
+            label.alignment = TextAlignmentOptions.Center;
             label.raycastTarget = false;
         }
 
