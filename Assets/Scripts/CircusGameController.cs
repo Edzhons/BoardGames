@@ -27,11 +27,13 @@ public sealed class CircusGameController : MonoBehaviour
     readonly List<Vector3> spaces = new List<Vector3>();
     readonly List<Transform> tokens = new List<Transform>();
     readonly List<TextMeshProUGUI> roster = new List<TextMeshProUGUI>();
+    readonly List<Image> rosterHighlights = new List<Image>();
     readonly List<GameObject> worldPieces = new List<GameObject>();
     Canvas canvas; TextMeshProUGUI turnLabel, diceLabel, statusLabel, timerLabel, leaderboardText;
     Button rollButton, qualityButton, musicButton; GameObject modal, leaderboardPage; Slider musicSlider, effectsSlider, moveSpeedSlider; TMP_Dropdown resolutionDropdown;
     int active, musicIndex; bool busy, paused, winner; float startedAt, moveDuration=.22f; Camera gameCamera; AudioSource musicAudio, effectsAudio;
     readonly Dictionary<int,Material> materials = new Dictionary<int,Material>();
+    Texture2D roundedUiTexture; Sprite roundedUiSprite;
     public int PlayerCount => racers.Count;
 
     void Start()
@@ -137,33 +139,49 @@ public sealed class CircusGameController : MonoBehaviour
 
     void BuildInterface()
     {
+        roundedUiSprite=CreateRoundedUiSprite();
         var go=new GameObject("Race HUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=10;
         var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);scaler.matchWidthOrHeight=.5f;
         var root=go.GetComponent<RectTransform>();
-        Panel(root,"Top banner",new Vector2(0,480),new Vector2(1920,120),new Color32(10,21,39,220));
-        Text(root,"Title","CIRCUS ISLANDS",34,new Color32(255,222,155,255),new Vector2(0,507),new Vector2(600,50),TextAlignmentOptions.Center,FontStyles.Bold);
-        Text(root,"How to play","Roll the die and hop between the islands. Stars boost you; traps send you back.",17,Color.white,new Vector2(0,468),new Vector2(1050,36),TextAlignmentOptions.Center);
-        Panel(root,"Racers card",new Vector2(-790,80),new Vector2(320,400),new Color32(12,25,43,224));
-        Text(root,"Racers heading","RACERS",22,new Color32(255,222,155,255),new Vector2(-790,240),new Vector2(270,40),TextAlignmentOptions.Center,FontStyles.Bold);
-        for(int i=0;i<racers.Count;i++)roster.Add(Text(root,"Racer row "+i,"",17,Color.white,new Vector2(-790,180-i*52),new Vector2(278,48),TextAlignmentOptions.Left));
-        Panel(root,"Turn card",new Vector2(790,48),new Vector2(320,395),new Color32(12,25,43,224));
-        timerLabel=Text(root,"Race timer","00:00",19,new Color32(192,207,224,255),new Vector2(790,205),new Vector2(260,34),TextAlignmentOptions.Center);
-        turnLabel=Text(root,"Active racer","",24,Color.white,new Vector2(790,152),new Vector2(270,58),TextAlignmentOptions.Center,FontStyles.Bold);
-        diceLabel=Text(root,"Dice value","?",78,new Color32(255,222,155,255),new Vector2(790,65),new Vector2(180,100),TextAlignmentOptions.Center,FontStyles.Bold);
-        statusLabel=Text(root,"Race update","",16,Color.white,new Vector2(790,-16),new Vector2(274,76),TextAlignmentOptions.Center);
-        rollButton=Button(root,"Roll die","ROLL DIE",new Vector2(790,-140),new Vector2(235,62),new Color32(222,119,59,255),Roll);
-        Button(root,"Race pause","PAUSE  II",new Vector2(790,-222),new Vector2(235,52),new Color32(75,109,153,255),TogglePause);
-        Button(root,"Race reset","NEW RACE",new Vector2(-790,-406),new Vector2(235,54),new Color32(60,139,112,255),Restart);
-        Button(root,"Race main menu","MAIN MENU",new Vector2(790,-406),new Vector2(235,54),new Color32(66,78,100,255),ReturnToMenu);
+        Panel(root,"Top banner",new Vector2(0,472),new Vector2(1920,136),new Color32(8,18,34,238));
+        Panel(root,"Header gold rule",new Vector2(0,403),new Vector2(1920,3),new Color32(224,169,88,220));
+        Text(root,"Title","CIRCUS ISLANDS",38,new Color32(255,226,174,255),new Vector2(0,493),new Vector2(700,54),TextAlignmentOptions.Center,FontStyles.Bold);
+        Text(root,"How to play","ROLL THE DICE  ·  RACE ACROSS THE ISLANDS  ·  FIND LUCKY STARS  ·  AVOID TRAPS",15,new Color32(205,216,231,255),new Vector2(0,448),new Vector2(1160,32),TextAlignmentOptions.Center,FontStyles.Bold);
+        var rosterCard=Panel(root,"Racers card",new Vector2(-785,26),new Vector2(350,500),new Color32(9,22,39,232));StyleCard(rosterCard);
+        Text(root,"Racers eyebrow","THE LINEUP",14,new Color32(232,180,99,255),new Vector2(-785,225),new Vector2(290,28),TextAlignmentOptions.Center,FontStyles.Bold);
+        Text(root,"Racers heading","RACERS",28,new Color32(255,239,213,255),new Vector2(-785,187),new Vector2(290,42),TextAlignmentOptions.Center,FontStyles.Bold);
+        Panel(root,"Roster divider",new Vector2(-785,158),new Vector2(260,2),new Color32(210,160,91,150));
+        for(int i=0;i<racers.Count;i++){
+            var row=Panel(root,"Racer row background "+i,new Vector2(-785,119-i*52),new Vector2(296,44),new Color32(255,255,255,12));
+            rosterHighlights.Add(row.GetComponent<Image>());
+            roster.Add(Text(root,"Racer row "+i,"",17,new Color32(239,242,247,255),new Vector2(-785,119-i*52),new Vector2(286,48),TextAlignmentOptions.Left));
+        }
+        var turnCard=Panel(root,"Turn card",new Vector2(785,15),new Vector2(370,520),new Color32(9,22,39,240));StyleCard(turnCard);
+        Text(root,"Turn eyebrow","RACE CLOCK",13,new Color32(178,194,214,255),new Vector2(785,239),new Vector2(300,24),TextAlignmentOptions.Center,FontStyles.Bold);
+        timerLabel=Text(root,"Race timer","00:00",24,new Color32(255,231,187,255),new Vector2(785,204),new Vector2(300,42),TextAlignmentOptions.Center,FontStyles.Bold);
+        Panel(root,"Turn divider",new Vector2(785,174),new Vector2(280,2),new Color32(210,160,91,150));
+        Text(root,"Turn eyebrow active","NOW PLAYING",13,new Color32(178,194,214,255),new Vector2(785,143),new Vector2(300,24),TextAlignmentOptions.Center,FontStyles.Bold);
+        turnLabel=Text(root,"Active racer","",25,Color.white,new Vector2(785,108),new Vector2(310,44),TextAlignmentOptions.Center,FontStyles.Bold);
+        var diceCard=Panel(root,"Dice display card",new Vector2(785,14),new Vector2(180,112),new Color32(30,38,53,255));StyleCard(diceCard);
+        Text(root,"Dice label","DICE",12,new Color32(185,197,215,255),new Vector2(785,48),new Vector2(140,20),TextAlignmentOptions.Center,FontStyles.Bold);
+        diceLabel=Text(root,"Dice value","?",68,new Color32(255,222,155,255),new Vector2(785,-2),new Vector2(150,76),TextAlignmentOptions.Center,FontStyles.Bold);
+        statusLabel=Text(root,"Race update","Ready when you are.",15,new Color32(220,227,237,255),new Vector2(785,-76),new Vector2(312,54),TextAlignmentOptions.Center);
+        rollButton=Button(root,"Roll dice","ROLL DICE",new Vector2(785,-147),new Vector2(280,64),new Color32(234,177,83,255),Roll);
+        Button(root,"Race pause","PAUSE GAME",new Vector2(785,-225),new Vector2(280,52),new Color32(55,83,118,255),TogglePause);
+        Button(root,"Race reset","NEW RACE",new Vector2(-785,-440),new Vector2(230,52),new Color32(40,105,87,255),Restart);
+        Text(root,"Footer hint","ESC  /  P  TO PAUSE",12,new Color32(190,201,216,210),new Vector2(0,-441),new Vector2(340,30),TextAlignmentOptions.Center,FontStyles.Bold);
+        Button(root,"Race main menu","MAIN MENU",new Vector2(785,-440),new Vector2(230,52),new Color32(48,62,82,255),ReturnToMenu);
         CreateModal(root);
     }
     TextMeshProUGUI Text(Transform parent,string name,string value,float size,Color color,Vector2 pos,Vector2 dims,TextAlignmentOptions align,FontStyles style=FontStyles.Normal) { var o=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI));o.transform.SetParent(parent,false);var r=o.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=dims;var t=o.GetComponent<TextMeshProUGUI>();t.text=value;t.font=TMP_Settings.defaultFontAsset;t.fontSize=size;t.color=color;t.alignment=align;t.fontStyle=style;t.textWrappingMode=TextWrappingModes.Normal;t.raycastTarget=false;return t; }
-    void Panel(Transform parent,string name,Vector2 pos,Vector2 size,Color color) { var o=new GameObject(name,typeof(RectTransform),typeof(Image));o.transform.SetParent(parent,false);var r=o.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=size;var im=o.GetComponent<Image>();im.color=color;im.raycastTarget=false; }
-    Button Button(Transform parent,string name,string caption,Vector2 pos,Vector2 size,Color color,UnityEngine.Events.UnityAction action) { var o=new GameObject(name,typeof(RectTransform),typeof(Image),typeof(Button));o.transform.SetParent(parent,false);var r=o.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=size;var im=o.GetComponent<Image>();im.color=color;var b=o.GetComponent<Button>();b.targetGraphic=im;b.onClick.AddListener(action);b.onClick.AddListener(PlayUi);var cb=b.colors;cb.highlightedColor=Color.Lerp(color,Color.white,.18f);cb.pressedColor=Color.Lerp(color,Color.black,.2f);b.colors=cb;Text(r,"Caption",caption,18,Color.white,Vector2.zero,size-Vector2.one*12,TextAlignmentOptions.Center,FontStyles.Bold);return b; }
+    GameObject Panel(Transform parent,string name,Vector2 pos,Vector2 size,Color color) { var o=new GameObject(name,typeof(RectTransform),typeof(Image));o.transform.SetParent(parent,false);var r=o.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=size;var im=o.GetComponent<Image>();im.color=color;im.raycastTarget=false;if(size.x>40&&size.y>24){im.sprite=roundedUiSprite;im.type=Image.Type.Sliced;}return o; }
+    Sprite CreateRoundedUiSprite() { const int size=64;const float radius=13f;roundedUiTexture=new Texture2D(size,size,TextureFormat.RGBA32,false,true){name="Circus rounded UI",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};var pixels=new Color32[size*size];for(int y=0;y<size;y++)for(int x=0;x<size;x++){float cx=Mathf.Clamp(x,radius,size-1-radius),cy=Mathf.Clamp(y,radius,size-1-radius);float distance=Vector2.Distance(new Vector2(x,y),new Vector2(cx,cy));byte alpha=(byte)Mathf.RoundToInt(Mathf.Clamp01(radius+.5f-distance)*255f);pixels[y*size+x]=new Color32(255,255,255,alpha);}roundedUiTexture.SetPixels32(pixels);roundedUiTexture.Apply(false,true);return Sprite.Create(roundedUiTexture,new Rect(0,0,size,size),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(18,18,18,18)); }
+    void StyleCard(GameObject card) { var outline=card.AddComponent<Outline>();outline.effectColor=new Color32(205,158,91,115);outline.effectDistance=new Vector2(1.5f,1.5f);var shadow=card.AddComponent<Shadow>();shadow.effectColor=new Color(0,0,0,.3f);shadow.effectDistance=new Vector2(0,-5); }
+    Button Button(Transform parent,string name,string caption,Vector2 pos,Vector2 size,Color color,UnityEngine.Events.UnityAction action) { var o=new GameObject(name,typeof(RectTransform),typeof(Image),typeof(Button));o.transform.SetParent(parent,false);var r=o.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=size;var im=o.GetComponent<Image>();im.color=color;im.sprite=roundedUiSprite;im.type=Image.Type.Sliced;var outline=o.AddComponent<Outline>();outline.effectColor=new Color32(255,224,170,75);outline.effectDistance=new Vector2(1.25f,1.25f);var b=o.GetComponent<Button>();b.targetGraphic=im;b.onClick.AddListener(action);b.onClick.AddListener(PlayUi);var cb=b.colors;cb.highlightedColor=Color.Lerp(color,Color.white,.2f);cb.pressedColor=Color.Lerp(color,Color.black,.2f);cb.fadeDuration=.12f;b.colors=cb;Color labelColor=color.r>.72f&&color.g>.48f?new Color32(40,31,34,255):Color.white;Text(r,"Caption",caption,18,labelColor,Vector2.zero,size-Vector2.one*12,TextAlignmentOptions.Center,FontStyles.Bold);return b; }
     void PlayUi(){if(uiSound!=null&&effectsAudio!=null)effectsAudio.PlayOneShot(uiSound);}
 
     void CreateModal(Transform root) { modal=new GameObject("Pause and settings overlay",typeof(RectTransform),typeof(Image));modal.transform.SetParent(root,false);var rt=modal.GetComponent<RectTransform>();rt.anchorMin=Vector2.zero;rt.anchorMax=Vector2.one;rt.offsetMin=rt.offsetMax=Vector2.zero;modal.GetComponent<Image>().color=new Color(5/255f,12/255f,25/255f,.88f);modal.SetActive(false);
-        Panel(modal.transform,"Pause card",Vector2.zero,new Vector2(640,690),new Color32(28,38,53,255));Text(modal.transform,"Pause title","PAUSED",38,new Color32(255,222,155,255),new Vector2(0,275),new Vector2(500,60),TextAlignmentOptions.Center,FontStyles.Bold);
+        var pauseCard=Panel(modal.transform,"Pause card",Vector2.zero,new Vector2(640,690),new Color32(16,28,45,255));StyleCard(pauseCard);Text(modal.transform,"Pause title","PAUSED",38,new Color32(255,222,155,255),new Vector2(0,275),new Vector2(500,60),TextAlignmentOptions.Center,FontStyles.Bold);
         Button(modal.transform,"Resume","CONTINUE",new Vector2(0,195),new Vector2(340,58),new Color32(75,156,111,255),TogglePause);
         Button(modal.transform,"Leaderboard","LEADERBOARD",new Vector2(0,120),new Vector2(340,58),new Color32(75,125,166,255),ShowLeaderboard);
         musicSlider=SettingsSlider(modal.transform,"MUSIC VOLUME",new Vector2(0,45),PlayerPrefs.GetFloat("MusicVolume",.35f),v=>{musicAudio.volume=v;PlayerPrefs.SetFloat("MusicVolume",v);});
@@ -177,7 +195,7 @@ public sealed class CircusGameController : MonoBehaviour
         Button(modal.transform,"Pause main menu","MAIN MENU",new Vector2(-92,-305),new Vector2(210,46),new Color32(171,93,76,255),ReturnToMenu);
         Button(modal.transform,"Close overlay","CONTINUE",new Vector2(137,-305),new Vector2(240,46),new Color32(75,156,111,255),TogglePause);
         leaderboardPage=new GameObject("Leaderboard page",typeof(RectTransform),typeof(Image));leaderboardPage.transform.SetParent(modal.transform,false);var pageRect=leaderboardPage.GetComponent<RectTransform>();pageRect.anchorMin=Vector2.zero;pageRect.anchorMax=Vector2.one;pageRect.offsetMin=pageRect.offsetMax=Vector2.zero;leaderboardPage.GetComponent<Image>().color=new Color32(12,21,36,255);
-        Panel(leaderboardPage.transform,"Leaderboard card",Vector2.zero,new Vector2(570,550),new Color32(32,43,59,255));
+        var leaderboardCard=Panel(leaderboardPage.transform,"Leaderboard card",Vector2.zero,new Vector2(570,550),new Color32(16,28,45,255));StyleCard(leaderboardCard);
         Text(leaderboardPage.transform,"Leaderboard heading","RACE HALL OF FAME",30,new Color32(255,222,155,255),new Vector2(0,210),new Vector2(490,52),TextAlignmentOptions.Center,FontStyles.Bold);
         leaderboardText=Text(leaderboardPage.transform,"Leaderboard results","",17,Color.white,new Vector2(0,15),new Vector2(480,330),TextAlignmentOptions.TopLeft);
         Button(leaderboardPage.transform,"Leaderboard back","BACK TO PAUSE",new Vector2(0,-225),new Vector2(260,50),new Color32(75,125,166,255),HideLeaderboard);
@@ -201,7 +219,24 @@ public sealed class CircusGameController : MonoBehaviour
     int TotalSpacesMoved;
     IEnumerator MoveRacer(Racer r,int target) {int direction=target>=r.space?1:-1;if(r.animator!=null)r.animator.SetBool("Walking",true);while(r.space!=target){r.space+=direction;Vector3 start=r.visual.position;Vector3 end=TokenPosition(r);float elapsed=0;while(elapsed<moveDuration){elapsed+=Time.deltaTime;float t=Mathf.Clamp01(elapsed/moveDuration);r.visual.position=Vector3.Lerp(start,end,t)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*1.45f);yield return null;}r.visual.position=end;TotalSpacesMoved++;if(hopSound!=null)effectsAudio.PlayOneShot(hopSound,.45f);}if(r.animator!=null){r.animator.SetBool("Walking",false);if(target!=0)r.animator.SetTrigger("Cheer");} }
     Vector3 TokenPosition(Racer r) { int onSpace=0;for(int i=0;i<racers.IndexOf(r);i++)if(racers[i].space==r.space)onSpace++;return spaces[r.space]+new Vector3((onSpace%3-1)*.45f,.8f,Mathf.Floor(onSpace/3)*.45f); }
-    void Refresh() { for(int i=0;i<racers.Count;i++){var r=racers[i];roster[i].text="<color=#"+ColorUtility.ToHtmlStringRGB(r.color)+">●</color>  "+r.name+"\n<size=13>ISLAND "+(r.space+1)+" / "+(finishSpace+1)+"</size>";r.visual.position=TokenPosition(r);}if(!winner){turnLabel.text=racers[active].name+"'s turn";turnLabel.color=racers[active].color;}rollButton.interactable=!busy&&!winner&&!paused; }
+    void Refresh()
+    {
+        for(int i=0;i<racers.Count;i++)
+        {
+            var racer=racers[i];
+            roster[i].text="<color=#"+ColorUtility.ToHtmlStringRGB(racer.color)+">●</color>  "+racer.name+"\n<size=13><color=#AEBBD0>ISLAND "+(racer.space+1)+" / "+(finishSpace+1)+"</color></size>";
+            rosterHighlights[i].color=i==active?new Color32(143,102,47,105):new Color32(255,255,255,12);
+            racer.visual.position=TokenPosition(racer);
+        }
+
+        if(!winner)
+        {
+            turnLabel.text=racers[active].name+"'s turn";
+            turnLabel.color=racers[active].color;
+        }
+
+        rollButton.interactable=!busy&&!winner&&!paused;
+    }
     void Restart() { StopAllCoroutines();winner=busy=false;active=0;TotalSpacesMoved=0;startedAt=Time.time;diceLabel.text="?";statusLabel.text="Ready to race!";for(int i=0;i<racers.Count;i++)racers[i].space=0;Refresh(); }
     void ReturnToMenu() { Time.timeScale=1;SceneManager.LoadScene("MainMenu"); }
     bool IsLucky(int i)=>i==4||i==9||i==14; bool IsTrap(int i)=>i==7||i==12||i==17;
