@@ -252,7 +252,7 @@ public sealed class RaceHud
         guidePage = UiKit.Overlay(root, "Tile guide page", new Color(.06f, .03f, .1f, .72f)).gameObject;
         UiKit.Panel(guidePage.transform, "Guide card", A.panelYellow, new Vector2(0, -20), new Vector2(1420, 880));
         UiKit.Ribbon(guidePage.transform, "TILE GUIDE", new Vector2(0, 405), 760, 60);
-        UiKit.Text(guidePage.transform, "Roll the die, hop across the islands and be the first to reach island " + (BoardLayout.TileCount - 1) + "!", 26, UiKit.SoftInk, new Vector2(0, 302), new Vector2(1200, 40), TextAlignmentOptions.Center, true, "Guide intro");
+        UiKit.Text(guidePage.transform, "Roll the dice, hop across the islands and be the first to reach island " + (BoardLayout.TileCount - 1) + "!", 26, UiKit.SoftInk, new Vector2(0, 302), new Vector2(1200, 40), TextAlignmentOptions.Center, true, "Guide intro");
         for (int i = 0; i < TileCatalog.GuideOrder.Length; i++)
         {
             var kind = TileCatalog.GuideOrder[i];

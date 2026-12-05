@@ -158,7 +158,7 @@ public sealed class RaceController : MonoBehaviour
         Vector3 top = board.TopOf(tile);
         if (total == 1) return top;
         float angle = (slot / (float)total) * Mathf.PI * 2f + Mathf.PI * .5f;
-        float radius = total <= 3 ? .42f : .55f;
+        float radius = total <= 3 ? .42f : total <= 5 ? .55f : .68f;
         return top + new Vector3(Mathf.Cos(angle) * radius, 0, Mathf.Sin(angle) * radius * .7f);
     }
 
@@ -210,9 +210,17 @@ public sealed class RaceController : MonoBehaviour
         foreach (var r in racers)
         {
             if (r.view == null) continue;
-            int slot = 0;
-            foreach (var other in racers) { if (other == r) break; if (other.tile == r.tile) slot++; }
-            r.view.SetTagLift(slot * .5f);
+            int slot = 0, sharing = 0;
+            foreach (var other in racers)
+            {
+                if (other.tile != r.tile) continue;
+                if (racers.IndexOf(other) < racers.IndexOf(r)) slot++;
+                sharing++;
+            }
+            // Up to three tags stack neatly; in a bigger crowd only the active racer keeps its tag.
+            bool crowded = sharing > 3;
+            r.view.SetTagVisible(!crowded || racers.IndexOf(r) == active);
+            r.view.SetTagLift(crowded ? 0f : slot * .42f);
         }
     }
 

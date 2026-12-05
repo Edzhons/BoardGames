@@ -98,7 +98,7 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         Check(Active("Canvas/Panel/CharacterSelect/Name warning"), "Empty name shows a warning instead of starting");
         selection.inputField.GetComponent<TMP_InputField>().text = "Edgars";
         selection.NextCharacter(); selection.NextCharacter();
-        selection.SetPlayerCount(4);
+        selection.SetPlayerCount(7);
         selection.SetHotSeat(false);
         yield return WaitSeconds(.3f);
         yield return Capture("04-character-select");
@@ -107,8 +107,8 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         yield return WaitSeconds(1.2f);
         yield return Capture("05-race-intro-overview");
         var race = RaceController.Instance;
-        Check(race != null && race.Racers.Count == 4, "Race spawns 4 racers");
-        Check(race.Racers.Skip(1).All(r => r.cpu) && race.Racers.Select(r => r.name).Distinct().Count() == 4, "Opponents are CPU racers with distinct names");
+        Check(race != null && race.Racers.Count == 7, "Race spawns 7 racers");
+        Check(race.Racers.Skip(1).All(r => r.cpu) && race.Racers.Select(r => r.name).Distinct().Count() == race.Racers.Count, "Opponents are CPU racers with distinct names");
         Check(race.Racers[0].character == 2, "The chosen character is used for the player");
         yield return WaitUntil(() => race.WaitingForHuman, 10f);
         yield return Capture("06-race-your-turn");
@@ -118,7 +118,7 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         yield return WaitUntil(() => race.ActiveIndex != 0, 15f);
         Check(race.Racers[0].tile > 0, "Rolling moves the player forward");
         yield return Capture("08-cpu-turn");
-        yield return WaitUntil(() => race.WaitingForHuman, 40f);
+        yield return WaitUntil(() => race.WaitingForHuman, 120f);
         Check(race.WaitingForHuman, "CPU racers take their turns and play returns to the player");
 
         Click("Pause button");

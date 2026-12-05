@@ -109,7 +109,7 @@ public class ChooseCharacterScript : MonoBehaviour
         playerCountLabel.text = playerCount == 1 ? "SOLO RUN" : playerCount + " RACERS";
         opponentLabel.text = hotSeat ? "HOT-SEAT" : "CPU BOTS";
         opponentHint.text = playerCount == 1 ? "Race against the clock for a high score."
-            : hotSeat ? "Friends share this PC and take turns rolling." : "The other racers roll the die by themselves.";
+            : hotSeat ? "Friends share this PC and take turns rolling." : "The other racers roll the dice by themselves.";
         var character = CircusAssets.Get?.CharacterAt(characterIndex);
         characterNameLabel.text = character != null ? character.displayName.ToUpperInvariant() : "RACER " + (characterIndex + 1);
     }

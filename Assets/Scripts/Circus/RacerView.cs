@@ -76,6 +76,8 @@ public sealed class RacerView : MonoBehaviour
         nameTag.transform.localPosition = p;
     }
 
+    public void SetTagVisible(bool visible) { if (nameTag.enabled != visible) nameTag.enabled = visible; }
+
     public void SetActive(bool active)
     {
         activeRing.enabled = active;

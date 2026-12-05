@@ -3,8 +3,8 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// A real physics die thrown into a felt dice tray far below the board. A dedicated camera renders the tray
-/// into a texture shown in the HUD. The result is read from whichever face points up once the die settles.
+/// A real physics dice thrown into a felt dice tray far below the board. A dedicated camera renders the tray
+/// into a texture shown in the HUD. The result is read from whichever face points up once the dice settles.
 /// </summary>
 public sealed class DiceRoller : MonoBehaviour
 {
@@ -17,7 +17,7 @@ public sealed class DiceRoller : MonoBehaviour
     static readonly Vector3[] FaceAxes = { Vector3.up, Vector3.down, Vector3.forward, Vector3.back, Vector3.right, Vector3.left };
     static readonly int[] FaceValues = { 2, 5, 1, 6, 4, 3 };
 
-    Rigidbody die;
+    Rigidbody dice;
     Camera trayCamera;
     public RenderTexture Texture { get; private set; }
     public bool Rolling { get; private set; }
@@ -61,19 +61,19 @@ public sealed class DiceRoller : MonoBehaviour
         var lid = new GameObject("Tray lid", typeof(BoxCollider)); lid.transform.SetParent(tray, false); lid.transform.localPosition = new Vector3(0, 7.5f, 0);
         lid.GetComponent<BoxCollider>().size = new Vector3(20, 1, 20);
 
-        var dieObject = A.dicePrefab != null ? Instantiate(A.dicePrefab, tray) : GameObject.CreatePrimitive(PrimitiveType.Cube);
-        dieObject.name = "Physics die";
-        dieObject.transform.SetParent(tray, false);
-        dieObject.transform.localPosition = new Vector3(0, .7f, 0);
-        var dieRenderer = dieObject.GetComponentInChildren<Renderer>();
+        var diceObject = A.dicePrefab != null ? Instantiate(A.dicePrefab, tray) : GameObject.CreatePrimitive(PrimitiveType.Cube);
+        diceObject.name = "Physics dice";
+        diceObject.transform.SetParent(tray, false);
+        diceObject.transform.localPosition = new Vector3(0, .7f, 0);
+        var dieRenderer = diceObject.GetComponentInChildren<Renderer>();
         if (dieRenderer != null && A.diceMaterial != null) dieRenderer.sharedMaterial = A.diceMaterial;
-        var dieCollider = dieObject.GetComponent<Collider>(); if (dieCollider == null) dieCollider = dieObject.AddComponent<BoxCollider>();
+        var dieCollider = diceObject.GetComponent<Collider>(); if (dieCollider == null) dieCollider = diceObject.AddComponent<BoxCollider>();
         dieCollider.sharedMaterial = bounce;
-        die = dieObject.GetComponent<Rigidbody>(); if (die == null) die = dieObject.AddComponent<Rigidbody>();
-        die.mass = 1f; die.linearDamping = .1f; die.angularDamping = .25f; die.interpolation = RigidbodyInterpolation.Interpolate;
-        die.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        die.isKinematic = true;
-        dieObject.AddComponent<DiceSounds>();
+        dice = diceObject.GetComponent<Rigidbody>(); if (dice == null) dice = diceObject.AddComponent<Rigidbody>();
+        dice.mass = 1f; dice.linearDamping = .1f; dice.angularDamping = .25f; dice.interpolation = RigidbodyInterpolation.Interpolate;
+        dice.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        dice.isKinematic = true;
+        diceObject.AddComponent<DiceSounds>();
         ShowFace(UnityEngine.Random.Range(1, 7));
 
         WorldKit.SetLayer(tray.gameObject, Layer);
@@ -92,7 +92,7 @@ public sealed class DiceRoller : MonoBehaviour
         trayCamera.nearClipPlane = .1f; trayCamera.farClipPlane = 40f;
     }
 
-    /// <summary>Throws the die and reports the settled face value.</summary>
+    /// <summary>Throws the dice and reports the settled face value.</summary>
     public IEnumerator Roll(Action<int> onResult, int forcedValue = 0)
     {
         Rolling = true;
@@ -107,19 +107,19 @@ public sealed class DiceRoller : MonoBehaviour
             while (elapsed < 4.5f)
             {
                 elapsed += Time.deltaTime;
-                bool still = die.linearVelocity.sqrMagnitude < .0025f && die.angularVelocity.sqrMagnitude < .0025f;
+                bool still = dice.linearVelocity.sqrMagnitude < .0025f && dice.angularVelocity.sqrMagnitude < .0025f;
                 settled = still ? settled + Time.deltaTime : 0f;
                 if (settled > .25f && elapsed > .6f) break;
                 yield return null;
             }
             value = ReadTop(out float alignment);
             attempts++;
-            if (alignment > .92f || attempts >= 3) break; // re-throw a die resting cocked against the wall
+            if (alignment > .92f || attempts >= 3) break; // re-throw a dice resting cocked against the wall
         }
 
         if (forcedValue >= 1 && forcedValue <= 6 && forcedValue != value)
         {
-            // QA runs can force a value: settle the die onto that face so picture and number always agree.
+            // QA runs can force a value: settle the dice onto that face so picture and number always agree.
             yield return TurnTo(forcedValue);
             value = forcedValue;
         }
@@ -128,7 +128,7 @@ public sealed class DiceRoller : MonoBehaviour
             yield return TurnTo(value); // tidy up a slightly tilted landing
         }
 
-        die.isKinematic = true;
+        dice.isKinematic = true;
         LastValue = value;
         Rolling = false;
         onResult?.Invoke(value);
@@ -136,11 +136,11 @@ public sealed class DiceRoller : MonoBehaviour
 
     void Throw(bool gentle)
     {
-        die.isKinematic = false;
-        die.transform.position = TrayCenter + new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), 3.2f, -TrayRadius * .6f);
-        die.transform.rotation = UnityEngine.Random.rotation;
-        die.linearVelocity = new Vector3(UnityEngine.Random.Range(-3f, 3f), gentle ? 1f : UnityEngine.Random.Range(1f, 4f), UnityEngine.Random.Range(4f, 7f));
-        die.angularVelocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(14f, 24f);
+        dice.isKinematic = false;
+        dice.transform.position = TrayCenter + new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), 3.2f, -TrayRadius * .6f);
+        dice.transform.rotation = UnityEngine.Random.rotation;
+        dice.linearVelocity = new Vector3(UnityEngine.Random.Range(-3f, 3f), gentle ? 1f : UnityEngine.Random.Range(1f, 4f), UnityEngine.Random.Range(4f, 7f));
+        dice.angularVelocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(14f, 24f);
     }
 
     int ReadTop(out float alignment)
@@ -148,7 +148,7 @@ public sealed class DiceRoller : MonoBehaviour
         alignment = -1; int best = 1;
         for (int i = 0; i < FaceAxes.Length; i++)
         {
-            float d = Vector3.Dot(die.transform.TransformDirection(FaceAxes[i]), Vector3.up);
+            float d = Vector3.Dot(dice.transform.TransformDirection(FaceAxes[i]), Vector3.up);
             if (d > alignment) { alignment = d; best = FaceValues[i]; }
         }
         return best;
@@ -160,30 +160,30 @@ public sealed class DiceRoller : MonoBehaviour
         int index = Array.IndexOf(FaceValues, value);
         Vector3 axis = FaceAxes[Mathf.Max(0, index)];
         Quaternion faceUp = Quaternion.FromToRotation(axis, Vector3.up);
-        return Quaternion.Euler(0, Mathf.Round(die.transform.eulerAngles.y / 90f) * 90f + 20f, 0) * faceUp;
+        return Quaternion.Euler(0, Mathf.Round(dice.transform.eulerAngles.y / 90f) * 90f + 20f, 0) * faceUp;
     }
 
     IEnumerator TurnTo(int value)
     {
-        die.isKinematic = true;
-        Quaternion from = die.transform.rotation, to = RotationFor(value);
-        Vector3 start = die.transform.position, end = new Vector3(start.x, TrayCenter.y + .7f, start.z);
+        dice.isKinematic = true;
+        Quaternion from = dice.transform.rotation, to = RotationFor(value);
+        Vector3 start = dice.transform.position, end = new Vector3(start.x, TrayCenter.y + .7f, start.z);
         float t = 0;
         while (t < 1f)
         {
             t += Time.deltaTime / .25f;
             float k = Mathf.SmoothStep(0, 1, t);
-            die.transform.SetPositionAndRotation(Vector3.Lerp(start, end, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * .5f, Quaternion.Slerp(from, to, k));
+            dice.transform.SetPositionAndRotation(Vector3.Lerp(start, end, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * .5f, Quaternion.Slerp(from, to, k));
             yield return null;
         }
     }
 
-    /// <summary>Places the die showing a given face (used before the first throw and in QA).</summary>
+    /// <summary>Places the dice showing a given face (used before the first throw and in QA).</summary>
     public void ShowFace(int value)
     {
-        die.isKinematic = true;
-        die.transform.position = TrayCenter + new Vector3(0, .7f, 0);
-        die.transform.rotation = RotationFor(value);
+        dice.isKinematic = true;
+        dice.transform.position = TrayCenter + new Vector3(0, .7f, 0);
+        dice.transform.rotation = RotationFor(value);
     }
 
     void OnDestroy()
@@ -192,7 +192,7 @@ public sealed class DiceRoller : MonoBehaviour
     }
 }
 
-/// <summary>Clack sound whenever the die hits the tray.</summary>
+/// <summary>Clack sound whenever the dice hits the tray.</summary>
 public sealed class DiceSounds : MonoBehaviour
 {
     float lastTime;

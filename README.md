@@ -1,7 +1,7 @@
 # Circus Islands
 
 **Circus Islands** is a colourful 2.5D board-game race made in Unity 6 for the *Unity 2.5D projekta izstrāde* assignment.
-Up to four racers roll a real physics die and hop across 40 floating circus islands. Human cannons, whirlpools, lion cages
+Up to seven racers (1–7) roll a real physics dice and hop across 40 floating circus islands. Human cannons, whirlpools, lion cages
 and mystery boxes keep the lead changing. The first racer to reach the **FINISH** gate on island 39 wins, and the result
 is saved to the Hall of Fame.
 
@@ -10,8 +10,8 @@ is saved to the Hall of Fame.
 ## Features
 
 - **Seven animated characters**: Grim Reaper, Fallen Angel, Dark Angel, Golem, Orc, Knight and Ranger. Each has Idle, Walk, Emote (cheer) and Hurt animations, both in the menu and on the board.
-- **Single player against CPU bots, or hot-seat multiplayer** for 2–4 people on one computer. You choose this in the character-select screen.
-- **Physics die**: a real 3D die is thrown in a felt tray and the number you see is the number you move.
+- **Single player against CPU bots, or hot-seat multiplayer** for 1–7 racers on one computer (or a solo run against the clock). You choose this in the character-select screen.
+- **Physics dice**: a real 3D dice is thrown in a felt tray and the number you see is the number you move.
 - **40-island serpentine board** with rope bridges, a big-top tent, Ferris wheels, balloons, animated water and sparkles.
 - **Follow camera** that tracks the active racer. Press **C** to switch to a whole-board view.
 - **Pause menu** with Continue, Leaderboard, Settings, Tile guide, Restart race and Main menu.
@@ -52,7 +52,7 @@ Results are stored in `circusResults.json` in Unity's persistent data folder (`%
 
 | Key | Action |
 | --- | --- |
-| Space / Enter or the **ROLL!** button | Roll the die |
+| Space / Enter or the **ROLL!** button | Roll the dice |
 | C | Follow racer / whole board camera |
 | Tab / H | Tile guide |
 | Esc | Pause menu (or close the open page) |
@@ -81,7 +81,7 @@ Get `CircusIslands-Windows.zip` from the [Releases](../../releases) page, unzip 
 
 ### Automated play-test
 
-The build has a scripted QA run that plays through the menu, settings, leaderboard, a 4-racer CPU race, the pause menu and a solo race that lands on every special island. It checks the results and saves screenshots:
+The build has a scripted QA run that plays through the menu, settings, leaderboard, a 7-racer CPU race, the pause menu and a solo race that lands on every special island. It checks the results and saves screenshots:
 
 ```
 CircusIslands.exe -circusQA -qaOut C:\some\folder -screen-fullscreen 0 -screen-width 1600 -screen-height 900
