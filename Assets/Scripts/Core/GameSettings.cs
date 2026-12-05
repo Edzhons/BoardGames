@@ -7,10 +7,10 @@ using UnityEngine;
 public static class GameSettings
 {
     const string MusicVolumeKey = "MusicVolume", EffectsVolumeKey = "EffectsVolume", MusicTrackKey = "MusicTrack",
-        TextureQualityKey = "TextureQuality", MoveSpeedKey = "MoveSpeedLevel", CameraModeKey = "CameraFollow",
+        GraphicsQualityKey = "GraphicsQuality", LegacyTextureQualityKey = "TextureQuality", MoveSpeedKey = "MoveSpeedLevel", CameraModeKey = "CameraFollow",
         ResolutionWidthKey = "ResolutionWidth", ResolutionHeightKey = "ResolutionHeight", FullscreenKey = "Fullscreen";
 
-    public static readonly string[] TextureQualityNames = { "HIGH", "MEDIUM", "LOW" };
+    public static readonly string[] GraphicsQualityNames = { "LOW", "MEDIUM", "HIGH" };
     public static readonly string[] MoveSpeedNames = { "RELAXED", "NORMAL", "FAST", "TURBO" };
     static readonly float[] HopDurations = { .34f, .24f, .16f, .09f };
 
@@ -20,7 +20,18 @@ public static class GameSettings
     public static float MusicVolume { get => PlayerPrefs.GetFloat(MusicVolumeKey, .45f); set { PlayerPrefs.SetFloat(MusicVolumeKey, Mathf.Clamp01(value)); Notify(); } }
     public static float EffectsVolume { get => PlayerPrefs.GetFloat(EffectsVolumeKey, .8f); set { PlayerPrefs.SetFloat(EffectsVolumeKey, Mathf.Clamp01(value)); Notify(); } }
     public static int MusicTrack { get => PlayerPrefs.GetInt(MusicTrackKey, 0); set { PlayerPrefs.SetInt(MusicTrackKey, value); Notify(); } }
-    public static int TextureQuality { get => Mathf.Clamp(PlayerPrefs.GetInt(TextureQualityKey, 0), 0, 2); set { PlayerPrefs.SetInt(TextureQualityKey, Mathf.Clamp(value, 0, 2)); ApplyTextureQuality(); Notify(); } }
+    /// <summary>0 = LOW, 1 = MEDIUM, 2 = HIGH. See <see cref="global::GraphicsQuality"/> for what each level changes.</summary>
+    public static int GraphicsQuality
+    {
+        get
+        {
+            // Older builds stored "TextureQuality" with 0 = HIGH; carry that choice over once.
+            if (!PlayerPrefs.HasKey(GraphicsQualityKey) && PlayerPrefs.HasKey(LegacyTextureQualityKey))
+                PlayerPrefs.SetInt(GraphicsQualityKey, 2 - Mathf.Clamp(PlayerPrefs.GetInt(LegacyTextureQualityKey), 0, 2));
+            return Mathf.Clamp(PlayerPrefs.GetInt(GraphicsQualityKey, 2), 0, 2);
+        }
+        set { PlayerPrefs.SetInt(GraphicsQualityKey, Mathf.Clamp(value, 0, 2)); Notify(); }
+    }
     public static int MoveSpeed { get => Mathf.Clamp(PlayerPrefs.GetInt(MoveSpeedKey, 1), 0, 3); set { PlayerPrefs.SetInt(MoveSpeedKey, Mathf.Clamp(value, 0, 3)); Notify(); } }
     public static bool CameraFollow { get => PlayerPrefs.GetInt(CameraModeKey, 1) == 1; set { PlayerPrefs.SetInt(CameraModeKey, value ? 1 : 0); Notify(); } }
     public static bool Fullscreen { get => PlayerPrefs.GetInt(FullscreenKey, 1) == 1; set { PlayerPrefs.SetInt(FullscreenKey, value ? 1 : 0); ApplyDisplay(); Notify(); } }
@@ -53,7 +64,7 @@ public static class GameSettings
 
     public static void ResetToDefaults()
     {
-        foreach (var key in new[] { MusicVolumeKey, EffectsVolumeKey, MusicTrackKey, TextureQualityKey, MoveSpeedKey, CameraModeKey, ResolutionWidthKey, ResolutionHeightKey, FullscreenKey })
+        foreach (var key in new[] { MusicVolumeKey, EffectsVolumeKey, MusicTrackKey, GraphicsQualityKey, LegacyTextureQualityKey, MoveSpeedKey, CameraModeKey, ResolutionWidthKey, ResolutionHeightKey, FullscreenKey })
             PlayerPrefs.DeleteKey(key);
         ApplyAll();
         Notify();
@@ -73,11 +84,9 @@ public static class GameSettings
 
     public static void ApplyAll()
     {
-        ApplyTextureQuality();
+        global::GraphicsQuality.Apply();
         ApplyDisplay();
     }
-
-    static void ApplyTextureQuality() => QualitySettings.globalTextureMipmapLimit = TextureQuality;
 
     static void ApplyDisplay()
     {

@@ -26,7 +26,7 @@ public static class RaceFx
         main.loop = true; main.duration = 2f; main.startLifetime = 1.6f; main.startSpeed = .35f;
         main.startSize = new ParticleSystem.MinMaxCurve(.06f, .16f); main.startColor = color; main.maxParticles = 40;
         main.simulationSpace = ParticleSystemSimulationSpace.World; main.gravityModifier = -.05f;
-        var emission = ps.emission; emission.rateOverTime = 7;
+        var scaled = ps.gameObject.AddComponent<QualityScaledEmission>(); scaled.baseRate = 7; scaled.baseMaxParticles = 40; scaled.Refresh();
         var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = .75f; shape.rotation = new Vector3(90, 0, 0);
         var fade = ps.colorOverLifetime; fade.enabled = true; fade.color = FadeGradient(Color.white);
         ps.Play();
@@ -35,6 +35,7 @@ public static class RaceFx
     /// <summary>One-shot burst (stars, confetti, sparks). Destroys itself afterwards.</summary>
     public static void Burst(Vector3 position, Color a, Color b, int count = 40, float speed = 4f, float size = .22f, float gravity = .6f, float lifetime = 1.2f)
     {
+        count = Mathf.Max(4, Mathf.RoundToInt(count * GraphicsQuality.ParticleScale));
         var ps = Create("Burst", null, position);
         var main = ps.main;
         main.loop = false; main.duration = .2f; main.startLifetime = new ParticleSystem.MinMaxCurve(lifetime * .6f, lifetime);

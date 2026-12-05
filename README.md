@@ -19,7 +19,7 @@ is saved to the Hall of Fame.
   - resolution and fullscreen/windowed
   - music volume and sound-effects volume
   - soundtrack (5 songs)
-  - texture quality
+  - graphics quality (LOW / MEDIUM / HIGH: texture resolution, shadows, anti-aliasing, bloom and post-processing, particle amount)
   - racer move speed
   - race camera mode
 - **Hall of Fame leaderboard** showing a portrait, name, score, time, bad-island visits and turns, with medals for the top three.

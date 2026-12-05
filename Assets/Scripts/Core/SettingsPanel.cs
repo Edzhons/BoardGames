@@ -14,7 +14,7 @@ public sealed class SettingsPanel
     readonly GameObject root;
     readonly Action onClose;
     readonly Slider musicSlider, effectsSlider;
-    readonly TextMeshProUGUI resolutionLabel, displayLabel, trackLabel, textureLabel, speedLabel, cameraLabel, musicValue, effectsValue;
+    readonly TextMeshProUGUI resolutionLabel, displayLabel, trackLabel, graphicsLabel, speedLabel, cameraLabel, musicValue, effectsValue;
     List<Vector2Int> resolutions;
 
     public bool IsOpen => root.activeSelf;
@@ -45,8 +45,8 @@ public sealed class SettingsPanel
         Row("SOUNDTRACK", A.iconMusic);
         trackLabel = UiKit.Selector(root.transform, new Vector2(controlX, y), 470, () => { GameAudio.SelectTrack(GameSettings.MusicTrack - 1); RefreshLabels(); }, () => { GameAudio.SelectTrack(GameSettings.MusicTrack + 1); RefreshLabels(); }, "Soundtrack");
         Next();
-        Row("TEXTURE QUALITY", A.iconDiamond);
-        textureLabel = UiKit.Selector(root.transform, new Vector2(controlX, y), 470, () => { GameSettings.TextureQuality = (GameSettings.TextureQuality + 1) % 3; RefreshLabels(); }, () => { GameSettings.TextureQuality = (GameSettings.TextureQuality + 2) % 3; RefreshLabels(); }, "Texture quality");
+        Row("GRAPHICS QUALITY", A.iconDiamond);
+        graphicsLabel = UiKit.Selector(root.transform, new Vector2(controlX, y), 470, () => { GameSettings.GraphicsQuality = Mathf.Max(0, GameSettings.GraphicsQuality - 1); RefreshLabels(); }, () => { GameSettings.GraphicsQuality = Mathf.Min(2, GameSettings.GraphicsQuality + 1); RefreshLabels(); }, "Graphics quality");
         Next();
         Row("MOVE SPEED", A.iconFastForward);
         speedLabel = UiKit.Selector(root.transform, new Vector2(controlX, y), 470, () => { GameSettings.MoveSpeed = Mathf.Max(0, GameSettings.MoveSpeed - 1); RefreshLabels(); }, () => { GameSettings.MoveSpeed = Mathf.Min(3, GameSettings.MoveSpeed + 1); RefreshLabels(); }, "Move speed");
@@ -95,7 +95,7 @@ public sealed class SettingsPanel
         resolutionLabel.text = r.x + " × " + r.y;
         displayLabel.text = GameSettings.Fullscreen ? "FULLSCREEN" : "WINDOWED";
         trackLabel.text = GameAudio.TrackName(GameSettings.MusicTrack);
-        textureLabel.text = GameSettings.TextureQualityNames[GameSettings.TextureQuality];
+        graphicsLabel.text = GameSettings.GraphicsQualityNames[GameSettings.GraphicsQuality];
         speedLabel.text = GameSettings.MoveSpeedNames[GameSettings.MoveSpeed];
         cameraLabel.text = GameSettings.CameraFollow ? "FOLLOW RACER" : "WHOLE BOARD";
         musicValue.text = Mathf.RoundToInt(GameSettings.MusicVolume * 100) + "%";

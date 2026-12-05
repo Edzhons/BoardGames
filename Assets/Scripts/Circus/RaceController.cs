@@ -89,6 +89,7 @@ public sealed class RaceController : MonoBehaviour
         leaderboardPanel = new LeaderboardPanel(hud.Canvas.transform, () => { if (paused) pausePage.SetActive(true); });
         BuildPauseMenu();
         RefreshHud();
+        GraphicsQuality.Apply(); // the sun, camera and sparkles were created in code after the scene loaded
         StartCoroutine(RaceLoop());
     }
 

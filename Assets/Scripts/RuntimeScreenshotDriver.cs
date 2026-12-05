@@ -18,7 +18,7 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
 {
     string outFolder;
     readonly Dictionary<string, byte[]> savedFiles = new Dictionary<string, byte[]>();
-    static readonly string[] PrefKeys = { "PlayerCount", "SelectedCharacter", "PlayerName", "OpponentMode", "MusicTrack", "MusicVolume", "EffectsVolume", "TextureQuality", "MoveSpeedLevel", "CameraFollow", "ResolutionWidth", "ResolutionHeight", "Fullscreen" };
+    static readonly string[] PrefKeys = { "PlayerCount", "SelectedCharacter", "PlayerName", "OpponentMode", "MusicTrack", "MusicVolume", "EffectsVolume", "TextureQuality", "GraphicsQuality", "MoveSpeedLevel", "CameraFollow", "ResolutionWidth", "ResolutionHeight", "Fullscreen" };
     int failures;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -69,7 +69,7 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         Click("SettingsButton");
         yield return WaitSeconds(.4f);
         Check(Active("Main Menu Settings/Settings page"), "Main menu settings opens");
-        Check(GameObject.Find("Resolution") != null && GameObject.Find("Soundtrack") != null && GameObject.Find("Texture quality") != null && GameObject.Find("Move speed") != null, "Settings has resolution, soundtrack, texture quality and move speed");
+        Check(GameObject.Find("Resolution") != null && GameObject.Find("Soundtrack") != null && GameObject.Find("Graphics quality") != null && GameObject.Find("Move speed") != null, "Settings has resolution, soundtrack, graphics quality and move speed");
         yield return Capture("02-settings");
         int track = GameSettings.MusicTrack;
         Click("Soundtrack next");
@@ -97,6 +97,7 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         yield return WaitSeconds(.2f);
         Check(Active("Canvas/Panel/CharacterSelect/Name warning"), "Empty name shows a warning instead of starting");
         selection.inputField.GetComponent<TMP_InputField>().text = "Edgars";
+        int expectedCharacter = (PlayerPrefs.GetInt("SelectedCharacter", 0) + 2) % selection.characters.Length; // starts on the last saved pick
         selection.NextCharacter(); selection.NextCharacter();
         selection.SetPlayerCount(7);
         selection.SetHotSeat(false);
@@ -109,7 +110,7 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         var race = RaceController.Instance;
         Check(race != null && race.Racers.Count == 7, "Race spawns 7 racers");
         Check(race.Racers.Skip(1).All(r => r.cpu) && race.Racers.Select(r => r.name).Distinct().Count() == race.Racers.Count, "Opponents are CPU racers with distinct names");
-        Check(race.Racers[0].character == 2, "The chosen character is used for the player");
+        Check(race.Racers[0].character == expectedCharacter, "The chosen character is used for the player");
         yield return WaitUntil(() => race.WaitingForHuman, 10f);
         yield return Capture("06-race-your-turn");
         Click("Roll dice");
@@ -146,6 +147,22 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         Click("Camera button");
         yield return WaitSeconds(1.6f);
         yield return Capture("12-whole-board-camera");
+
+        // Graphics quality: LOW must really switch off shadows, anti-aliasing and post-processing, HIGH restores them.
+        var sun = FindObjectsByType<Light>(FindObjectsSortMode.None).First(l => l.type == LightType.Directional);
+        var camData = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(Camera.main);
+        GameSettings.GraphicsQuality = GraphicsQuality.Low;
+        yield return WaitSeconds(.4f);
+        Check(sun.shadows == LightShadows.None && !camData.renderPostProcessing && camData.antialiasing == UnityEngine.Rendering.Universal.AntialiasingMode.None
+            && QualitySettings.globalTextureMipmapLimit == 2, "LOW graphics turns off shadows, post-processing and anti-aliasing");
+        yield return Capture("12b-graphics-low");
+        GameSettings.GraphicsQuality = GraphicsQuality.Medium;
+        yield return WaitSeconds(.4f);
+        Check(sun.shadows == LightShadows.Hard && camData.renderPostProcessing && camData.antialiasing == UnityEngine.Rendering.Universal.AntialiasingMode.FastApproximateAntialiasing, "MEDIUM graphics uses hard shadows and FXAA");
+        yield return Capture("12c-graphics-medium");
+        GameSettings.GraphicsQuality = GraphicsQuality.High;
+        yield return WaitSeconds(.4f);
+        Check(sun.shadows == LightShadows.Soft && camData.renderPostProcessing && QualitySettings.globalTextureMipmapLimit == 0, "HIGH graphics restores soft shadows and full textures");
         Click("Camera button");
         yield return WaitSeconds(.5f);
 
