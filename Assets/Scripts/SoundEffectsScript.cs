@@ -1,31 +1,31 @@
 using UnityEngine;
 
+/// <summary>Menu UI sounds (wired to buttons in the MainMenu scene). Follows the effects volume setting.</summary>
 public class SoundEffectsScript : MonoBehaviour
 {
     public AudioClip[] audioClips;
     public AudioSource effectsSource;
 
-    public void Hover()
+    void Awake()
     {
-        if (audioClips.Length > 0)
-        {
-            effectsSource.PlayOneShot(audioClips[0]);
-        }
+        ApplyVolume();
+        GameSettings.Changed += ApplyVolume;
     }
 
-    public void Click()
+    void OnDestroy() => GameSettings.Changed -= ApplyVolume;
+
+    void ApplyVolume()
     {
-        if (audioClips.Length > 0)
-        {
-            effectsSource.PlayOneShot(audioClips[1]);
-        }
-    } 
-    
-    public void OnDice()
-    {
-        if (audioClips.Length > 0)
-        {
-            effectsSource.PlayOneShot(audioClips[2]);
-        }
+        if (effectsSource != null) effectsSource.volume = GameSettings.EffectsVolume;
     }
+
+    void Play(int index)
+    {
+        if (effectsSource != null && audioClips != null && audioClips.Length > index && audioClips[index] != null)
+            effectsSource.PlayOneShot(audioClips[index]);
+    }
+
+    public void Hover() => Play(0);
+    public void Click() => Play(1);
+    public void OnDice() => Play(2);
 }
