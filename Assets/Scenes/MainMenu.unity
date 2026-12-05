@@ -813,6 +813,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da45c91285748df45965add2d7929599, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  saveLoadScript: {fileID: 0}
+  fadeScript: {fileID: 0}
+  gameSceneName: Circus
 --- !u!114 &255394766
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -834,6 +837,13 @@ MonoBehaviour:
   - {fileID: 1694043271}
   - {fileID: 832982839}
   inputField: {fileID: 1321532645}
+  playerCountDropdown: {fileID: 0}
+  menuMusicTracks:
+  - {fileID: 8300000, guid: bea93a38b71b64b598109b3a3b1a0048, type: 3}
+  - {fileID: 8300000, guid: 5b1ed8fbe89154eaf96723b6e5f0aad3, type: 3}
+  - {fileID: 8300000, guid: 458dd8822518c4f37bc3edba9b6c57d9, type: 3}
+  - {fileID: 8300000, guid: 3fc26869a512b4e5187c9be6310ad8c2, type: 3}
+  - {fileID: 8300000, guid: eb7f10105313640a18ce7926041a4d76, type: 3}
   playerCount: 3
   sceneChangerScript: {fileID: 255394765}
 --- !u!1 &330585543
@@ -2560,6 +2570,7 @@ GameObject:
   - component: {fileID: 832982840}
   - component: {fileID: 832982842}
   - component: {fileID: 832982841}
+  - component: {fileID: 832982843}
   m_Layer: 5
   m_Name: Warrior2
   m_TagString: Untagged
@@ -2624,6 +2635,28 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 832982839}
   m_CullTransparentMesh: 1
+--- !u!95 &832982843
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 832982839}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 0c951ed53b3ac4c46b195aef416a777e, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &1016684364
 GameObject:
   m_ObjectHideFlags: 0
@@ -4517,6 +4550,7 @@ GameObject:
   - component: {fileID: 1694043272}
   - component: {fileID: 1694043274}
   - component: {fileID: 1694043273}
+  - component: {fileID: 1694043275}
   m_Layer: 5
   m_Name: Warrior
   m_TagString: Untagged
@@ -4581,6 +4615,28 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1694043271}
   m_CullTransparentMesh: 1
+--- !u!95 &1694043275
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1694043271}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: e2895561406df1a43adc12a1830297db, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &1729619777
 GameObject:
   m_ObjectHideFlags: 0
