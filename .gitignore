@@ -109,4 +109,11 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ss]ceneDependencyCache*
 
 # Local assignment brief (keep off Git)
-/PD_Unity 2.5D projekta izstrâde.pdf
+/PD_Unity*.pdf
+
+# Editor / IDE settings
+.vscode/
+.idea/
+
+# Release archives
+*.zip
