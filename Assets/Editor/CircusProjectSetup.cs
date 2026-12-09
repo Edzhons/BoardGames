@@ -15,19 +15,24 @@ using UnityEngine.UI;
 
 /// <summary>
 /// One-click project setup: texture imports, generated font/materials/animators, the CircusAssets registry,
-/// the race scene, main menu fixes, player settings and the Windows build.
-/// Menu: Tools → Circus. Command line: -executeMethod CircusProjectSetup.SetupAndBuild
+/// both game scenes (Circus and LuckyStrip), main menu fixes, player settings and the Windows build.
+/// Menu: Tools → Board Games. Command line: -executeMethod CircusProjectSetup.SetupAndBuild
 /// </summary>
 public static class CircusProjectSetup
 {
     const string RegistryPath = "Assets/Resources/CircusAssets.asset";
     const string MaterialFolder = "Assets/Materials/Circus";
     const string RaceScenePath = "Assets/Scenes/Circus.unity";
+    const string LuckyStripScenePath = "Assets/Scenes/LuckyStrip.unity";
     const string MenuScenePath = "Assets/Scenes/MainMenu.unity";
-    const string BuildPath = "Build/Windows/CircusIslands.exe";
+    const string BuildFolder = "Build/Windows";
+    const string BuildPath = BuildFolder + "/BoardGames.exe";
+    const string PreviewFolder = "Assets/Sprites/Previews";
+    static readonly string[] BuildScenes = { MenuScenePath, RaceScenePath, LuckyStripScenePath };
     const string GuiSheet = "Assets/Sprites/2D Casual UI/Sprite/GUI.png";
     const string UiKitFolder = "Assets/Sprites/UI Kit";
     const string TextureFolder = "Assets/Textures/Circus";
+    const string SunsetSky = "Assets/Customizable Skybox/Stylized Sky/Materials/Sunset1.mat";
 
     static readonly string[] CharacterNames = { "Grim Reaper", "Fallen Angel", "Dark Angel", "Golem", "Orc", "Knight", "Ranger" };
     static readonly string[] CharacterKeys = { "TheReaper", "FallenAngel1", "FallenAngel2", "Golem", "Orc", "Warrior1", "Warrior2" };
@@ -53,33 +58,36 @@ public static class CircusProjectSetup
         new[] { "Idle Blinking", "Walk", "Attack_1", "Hurt" },
     };
 
-    [MenuItem("Tools/Circus/Setup Project")]
+    [MenuItem("Tools/Board Games/Setup Project")]
     public static void Setup()
     {
         ConfigureImports();
         AssetDatabase.Refresh();
         var registry = BuildRegistry();
         BuildRaceScene();
+        BuildLuckyStripScene();
         FixMainMenu(registry);
         ConfigurePlayer();
         AssetDatabase.SaveAssets();
         Debug.Log("Circus setup complete.");
     }
 
-    [MenuItem("Tools/Circus/Setup Project And Build Windows")]
+    [MenuItem("Tools/Board Games/Setup Project And Build Windows")]
     public static void SetupAndBuild()
     {
         Setup();
         Build();
     }
 
-    [MenuItem("Tools/Circus/Build Windows")]
+    [MenuItem("Tools/Board Games/Build Windows")]
     public static void Build()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(BuildPath));
+        // Start from an empty folder so files of the old "Circus Islands" build don't linger next to the new exe.
+        if (Directory.Exists(BuildFolder)) Directory.Delete(BuildFolder, true);
+        Directory.CreateDirectory(BuildFolder);
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { MenuScenePath, RaceScenePath },
+            scenes = BuildScenes,
             locationPathName = BuildPath,
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.None
@@ -101,6 +109,8 @@ public static class CircusProjectSetup
         SpriteImport(TextureFolder + "/swirl.png", Vector4.zero);
         SpriteImport(TextureFolder + "/glow_ring.png", Vector4.zero);
         SpriteImport(TextureFolder + "/soft_dot.png", Vector4.zero);
+        if (AssetDatabase.IsValidFolder(PreviewFolder))
+            foreach (var path in Directory.GetFiles(PreviewFolder, "*.png")) SpriteImport(path.Replace('\\', '/'), Vector4.zero);
         foreach (var name in new[] { "checker", "tent_stripes", "water" })
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(TextureFolder + "/" + name + ".png");
@@ -171,12 +181,12 @@ public static class CircusProjectSetup
         registry.iconSound = G(48); registry.iconGamepad = G(51); registry.iconFastForward = G(54); registry.iconArrow = G(55); registry.iconPlus = G(60); registry.iconMinus = G(61);
         registry.iconTrophy = G(62); registry.iconExclamation = G(64); registry.iconPeople = G(65); registry.iconCheck = G(66); registry.iconCross = G(67);
 
-        registry.headingFont = EnsureHeadingFont();
-        // Outlines are a shader_feature in the mobile SDF shader: keep the variant alive in builds by enabling it on the
-        // font's own material (width 0 looks identical); UiKit.ApplyOutline clones this material per outline width.
-        registry.headingFont.material.EnableKeyword("OUTLINE_ON");
-        EditorUtility.SetDirty(registry.headingFont.material);
-        registry.bodyFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
+        registry.headingFont = EnsureFont("Baloo2-ExtraBold.ttf", "Baloo2 ExtraBold SDF");
+        registry.bodyFont = EnsureFont("Baloo2-SemiBold.ttf", "Baloo2 SemiBold SDF");
+        var tmpSettings = new SerializedObject(TMP_Settings.instance);
+        tmpSettings.FindProperty("m_defaultFontAsset").objectReferenceValue = registry.bodyFont;
+        tmpSettings.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(TMP_Settings.instance);
 
         // Characters
         registry.characters = new CircusAssets.Character[CharacterRoots.Length];
@@ -212,6 +222,11 @@ public static class CircusProjectSetup
         registry.whoosh = Clip("Assets/Sounds/Generated/magic_whoosh.wav");
         registry.splash = Clip("Assets/Sounds/Generated/splash.wav");
         registry.win = Clip("Assets/Sounds/Generated/win_fanfare.wav");
+        registry.boing = Clip("Assets/Sounds/Generated/boing.wav");
+        registry.slip = Clip("Assets/Sounds/Generated/slip.wav");
+        registry.chips = Clip("Assets/Sounds/Generated/chips.wav");
+        registry.siren = Clip("Assets/Sounds/Generated/siren.wav");
+        registry.slotSpin = Clip("Assets/Sounds/Generated/slot_tick.wav");
 
         // Cursors (the same textures the main menu's CursorScript uses)
         registry.cursorDefault = Cursor("8ea795c067613354898068091ffc7130");
@@ -250,6 +265,10 @@ public static class CircusProjectSetup
             m.SetFloat("_Smoothness", .75f);
         });
         registry.skybox = AssetDatabase.LoadAssetAtPath<Material>("Assets/Customizable Skybox/Stylized Sky/Materials/Day3.mat");
+        registry.skyboxSunset = AssetDatabase.LoadAssetAtPath<Material>(SunsetSky);
+        // Pictures of each board for the game cards on the character select screen (made from QA screenshots)
+        registry.previewCircus = AssetDatabase.LoadAssetAtPath<Sprite>(PreviewFolder + "/circus.png");
+        registry.previewLuckyStrip = AssetDatabase.LoadAssetAtPath<Sprite>(PreviewFolder + "/luckystrip.png");
         registry.dicePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Dice_6/Prefabs/Dice_d6_Plastic Glossy Pure write.prefab");
         registry.decorIsland = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Customizable Skybox/Model/Low Poly Island.fbx");
         registry.shadowSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/SugerWorld/Environment/Shadow.png");
@@ -265,25 +284,155 @@ public static class CircusProjectSetup
 
     static Texture2D Cursor(string guid) => AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid));
 
-    static TMP_FontAsset EnsureHeadingFont()
+    const string FontFolder = "Assets/Fonts/Baloo 2";
+    const int FontAtlasSize = 2048;
+    /// <summary>Every letter the game needs, including all Latvian diacritics (garumzīmes un mīkstinājumi).</summary>
+    const string FontCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !?.,:;'\"-–−+×/()#%&*<>[]_=·•→←↑↓…"
+        + "ĀāČčĒēĢģĪīĶķĻļŅņŠšŪūŽžÕõÄäÖöÜü";
+
+    /// <summary>
+    /// Creates (once) a dynamic TextMeshPro font asset for a Baloo 2 weight. Baloo 2 covers the full Latin Extended-A
+    /// range, so Latvian names like "Līga" or "Ķēniņš" render in the same style as the rest.
+    /// </summary>
+    static TMP_FontAsset EnsureFont(string file, string assetName)
     {
-        const string path = "Assets/Fonts/Cooper Black SDF.asset";
-        var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
-        if (existing != null) return existing;
-        var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/Cooper Black Regular.ttf");
-        var asset = TMP_FontAsset.CreateFontAsset(font, 90, 9, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
-        asset.name = "Cooper Black SDF";
-        AssetDatabase.CreateAsset(asset, path);
-        asset.atlasTextures[0].name = "Cooper Black Atlas";
-        AssetDatabase.AddObjectToAsset(asset.atlasTextures[0], asset);
-        asset.material.name = "Cooper Black Material";
-        AssetDatabase.AddObjectToAsset(asset.material, asset);
+        string path = FontFolder + "/" + assetName + ".asset";
+        var asset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+        // One big atlas page: extra pages made in the editor would not be saved into the asset and render as nothing
+        if (asset != null && (asset.atlasWidth != FontAtlasSize || asset.isMultiAtlasTexturesEnabled)) { AssetDatabase.DeleteAsset(path); asset = null; }
+        if (asset == null)
+        {
+            var font = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "/" + file) ?? throw new Exception("Missing font " + file);
+            asset = TMP_FontAsset.CreateFontAsset(font, 80, 8, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, FontAtlasSize, FontAtlasSize, AtlasPopulationMode.Dynamic, false);
+            asset.name = assetName;
+            AssetDatabase.CreateAsset(asset, path);
+            asset.atlasTextures[0].name = assetName + " Atlas";
+            AssetDatabase.AddObjectToAsset(asset.atlasTextures[0], asset);
+            asset.material.name = assetName + " Material";
+            AssetDatabase.AddObjectToAsset(asset.material, asset);
+        }
+        // Baloo 2 has very tall line metrics (1.6 em). The UI was laid out for ~1.15 em lines, so tighten them while
+        // keeping room above capitals for Latvian marks (Ā Č Ē …) and below for cedillas (Ģ Ķ Ļ Ņ).
+        var face = asset.faceInfo;
+        face.ascentLine = face.pointSize * .86f;
+        face.descentLine = -face.pointSize * .28f;
+        face.lineHeight = face.pointSize * 1.16f;
+        asset.faceInfo = face;
         var fallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
         if (fallback != null) asset.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
-        asset.TryAddCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !?.,:;'\"-+×/()#%&*<>ĀāČčĒēĢģĪīĶķĻļŅņŠšŪūŽž");
+        if (!asset.TryAddCharacters(FontCharacters, out string missing) && !string.IsNullOrEmpty(missing)) Debug.LogWarning(assetName + " is missing: " + missing);
+        // Outlines are a shader_feature in the SDF shader: keep the variant alive in builds by enabling it on the
+        // font's own material (width 0 looks identical); UiKit.ApplyOutline clones this material per outline width.
+        asset.material.EnableKeyword("OUTLINE_ON");
+        EditorUtility.SetDirty(asset.material);
         EditorUtility.SetDirty(asset);
         AssetDatabase.SaveAssets();
         return asset;
+    }
+
+    /// <summary>
+    /// The main menu buttons came with their captions painted into sprites in other fonts. They are replaced by real
+    /// text in the game font, so every word on screen uses the same typeface.
+    /// </summary>
+    static void ReplaceButtonLabelImages(CircusAssets registry)
+    {
+        var captions = new (string image, string text, Color face, Color outline)[]
+        {
+            ("StartImage", "START", Color.white, new Color(.13f, .36f, .08f)),
+            ("SettingsImage", "SETTINGS", Color.white, new Color(.13f, .36f, .08f)),
+            ("LeaderboardImage", "LEADERBOARD", Color.white, new Color(.13f, .36f, .08f)),
+            ("ExitImage", "EXIT", new Color(.86f, .12f, .1f), new Color(.35f, .05f, .03f)),
+        };
+        var all = UnityEngine.Object.FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var (imageName, caption, face, outline) in captions)
+        {
+            var image = all.FirstOrDefault(i => i.name == imageName);
+            if (image == null) { Debug.LogWarning("Main menu label image not found: " + imageName); continue; }
+            image.enabled = false;
+            var labelTransform = image.transform.Find("Label");
+            var label = labelTransform != null ? labelTransform.GetComponent<TextMeshProUGUI>() : null;
+            if (label == null)
+            {
+                var go = new GameObject("Label", typeof(RectTransform));
+                go.transform.SetParent(image.transform, false);
+                label = go.AddComponent<TextMeshProUGUI>();
+            }
+            var rect = (RectTransform)label.transform;
+            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = new Vector2(-40, -12); rect.offsetMax = new Vector2(40, 12);
+            label.text = caption;
+            label.font = registry.headingFont;
+            label.color = face;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true; label.fontSizeMin = 20; label.fontSizeMax = 64;
+            label.raycastTarget = false;
+            string materialPath = FontFolder + "/Materials/Menu button " + caption + ".mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            if (material == null) { material = new Material(registry.headingFont.material); AssetDatabase.CreateAsset(material, materialPath); }
+            material.CopyPropertiesFromMaterial(registry.headingFont.material);
+            material.EnableKeyword("OUTLINE_ON");
+            material.SetFloat(ShaderUtilities.ID_OutlineWidth, .32f);
+            material.SetColor(ShaderUtilities.ID_OutlineColor, outline);
+            ShaderUtilities.UpdateShaderRatios(material);
+            EditorUtility.SetDirty(material);
+            label.fontSharedMaterial = material;
+            EditorUtility.SetDirty(label);
+            EditorUtility.SetDirty(image);
+        }
+    }
+
+    /// <summary>
+    /// Moves every text in the main menu onto the Baloo 2 font. Outline / drop-shadow looks of the old materials are
+    /// copied into new materials for the new font, and text gets auto-size so the wider letters still fit.
+    /// </summary>
+    static void ReplaceMenuFonts(CircusAssets registry)
+    {
+        var made = new Dictionary<string, Material>();
+        string materialFolder = FontFolder + "/Materials";
+        if (!AssetDatabase.IsValidFolder(materialFolder)) AssetDatabase.CreateFolder(FontFolder, "Materials");
+        var props = new[] { "_OutlineWidth", "_OutlineSoftness", "_FaceDilate", "_UnderlayOffsetX", "_UnderlayOffsetY", "_UnderlayDilate", "_UnderlaySoftness" };
+        var colors = new[] { "_OutlineColor", "_UnderlayColor", "_FaceColor" };
+        foreach (var text in UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            var old = text.fontSharedMaterial;
+            bool outline = old != null && old.IsKeywordEnabled("OUTLINE_ON") && old.HasProperty("_OutlineWidth") && old.GetFloat("_OutlineWidth") > 0.001f;
+            bool underlay = old != null && old.IsKeywordEnabled("UNDERLAY_ON");
+            var font = registry.headingFont;
+            Material material = font.material;
+            if (outline || underlay)
+            {
+                string key = string.Join("_", props.Select(p => old.HasProperty(p) ? old.GetFloat(p).ToString("0.###") : "-"))
+                    + string.Join("_", colors.Select(c => old.HasProperty(c) ? ColorUtility.ToHtmlStringRGBA(old.GetColor(c)) : "-")) + (outline ? "O" : "") + (underlay ? "U" : "");
+                if (!made.TryGetValue(key, out material))
+                {
+                    string path = materialFolder + "/Menu text " + (made.Count + 1) + ".mat";
+                    AssetDatabase.DeleteAsset(path);
+                    material = new Material(font.material) { name = "Menu text " + (made.Count + 1) };
+                    foreach (var p in props) if (old.HasProperty(p) && material.HasProperty(p)) material.SetFloat(p, old.GetFloat(p));
+                    foreach (var c in colors) if (old.HasProperty(c) && material.HasProperty(c)) material.SetColor(c, old.GetColor(c));
+                    if (outline) material.EnableKeyword("OUTLINE_ON");
+                    if (underlay) material.EnableKeyword("UNDERLAY_ON");
+                    // the SDF spread differs between fonts: keep the same look by scaling with the gradient scale ratio
+                    ShaderUtilities.UpdateShaderRatios(material);
+                    AssetDatabase.CreateAsset(material, path);
+                    made[key] = material;
+                }
+            }
+            text.font = font;
+            text.fontSharedMaterial = material;
+            if (text.GetComponentInParent<TMP_InputField>(true) == null && !text.enableAutoSizing)
+            {
+                text.enableAutoSizing = true;
+                text.fontSizeMax = text.fontSize;
+                text.fontSizeMin = Mathf.Max(10, text.fontSize * .5f);
+            }
+            EditorUtility.SetDirty(text);
+        }
+        foreach (var input in UnityEngine.Object.FindObjectsByType<TMP_InputField>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            input.fontAsset = registry.headingFont;
+            EditorUtility.SetDirty(input);
+        }
     }
 
     static Material EnsureMaterial(string name, string shaderName, Action<Material> configure)
@@ -382,9 +531,41 @@ public static class CircusProjectSetup
         EditorSceneManager.SaveScene(scene, RaceScenePath);
     }
 
+    static void BuildLuckyStripScene()
+    {
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var cameraObject = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+        cameraObject.tag = "MainCamera";
+        var cam = cameraObject.GetComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.Skybox;
+        cameraObject.transform.SetPositionAndRotation(new Vector3(0, 17.8f, -15.4f), Quaternion.Euler(48, 0, 0));
+        var cameraData = cameraObject.AddComponent<UniversalAdditionalCameraData>();
+        cameraData.renderPostProcessing = true;
+        cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        cameraObject.AddComponent<LuckyStripCamera>();
+
+        var sun = new GameObject("Sun", typeof(Light)).GetComponent<Light>();
+        sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; sun.intensity = 1.05f;
+        sun.color = new Color32(255, 200, 220, 255);
+        sun.transform.rotation = Quaternion.Euler(50, -30, 0);
+
+        var volume = new GameObject("Post Processing", typeof(Volume)).GetComponent<Volume>();
+        volume.isGlobal = true;
+        volume.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProfilePath);
+
+        new GameObject("Lucky Strip Controller").AddComponent<LuckyStripController>();
+        new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+
+        var skybox = AssetDatabase.LoadAssetAtPath<Material>(SunsetSky);
+        if (skybox != null) RenderSettings.skybox = skybox;
+        EditorSceneManager.SaveScene(scene, LuckyStripScenePath);
+    }
+
+    const string PostProfilePath = "Assets/Settings/Circus Post FX.asset";
+
     static VolumeProfile EnsurePostProfile()
     {
-        const string path = "Assets/Settings/Circus Post FX.asset";
+        const string path = PostProfilePath;
         var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
         if (profile != null) AssetDatabase.DeleteAsset(path);
         profile = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -408,6 +589,8 @@ public static class CircusProjectSetup
         var selection = UnityEngine.Object.FindFirstObjectByType<ChooseCharacterScript>(FindObjectsInactive.Include);
         if (selection == null) throw new Exception("ChooseCharacterScript is missing from the main menu");
         selection.menuMusicTracks = registry.musicTracks;
+        ReplaceMenuFonts(registry);
+        ReplaceButtonLabelImages(registry);
         EditorUtility.SetDirty(selection);
 
         // Give every menu character an idle animation (the two warriors were static images).
@@ -434,8 +617,8 @@ public static class CircusProjectSetup
     static void ConfigurePlayer()
     {
         PlayerSettings.companyName = "Edzhons";
-        PlayerSettings.productName = "Circus Islands";
-        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.edzhons.circusislands");
+        PlayerSettings.productName = "Board Games";
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.edzhons.boardgames");
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.defaultScreenWidth = 1920;
         PlayerSettings.defaultScreenHeight = 1080;
@@ -449,7 +632,7 @@ public static class CircusProjectSetup
             PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Standalone, Enumerable.Repeat(icon, sizes.Length).ToArray(), IconKind.Application);
             PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         }
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MenuScenePath, true), new EditorBuildSettingsScene(RaceScenePath, true) };
+        EditorBuildSettings.scenes = BuildScenes.Select(path => new EditorBuildSettingsScene(path, true)).ToArray();
     }
 
     static void EnsureFolder(string parent, string child)

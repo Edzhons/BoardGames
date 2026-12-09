@@ -378,8 +378,8 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 5ee5ef4519c35504baca52bb4b831cdf, type: 3}
     - {fileID: 21300000, guid: 70140a0ad58ed614cbbfb2a269300088, type: 3}
     - {fileID: 21300000, guid: 8df330b15bfdb114d9ab792617c02b22, type: 3}
-  headingFont: {fileID: 11400000, guid: 8eb16c6ec7f672649ac2a90b0149978a, type: 2}
-  bodyFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  headingFont: {fileID: 11400000, guid: 57493a05ffafd3843a989f31c89b783e, type: 2}
+  bodyFont: {fileID: 11400000, guid: 7e059afb46099ef48bddca4c71a4775a, type: 2}
   panelYellow: {fileID: 21300000, guid: 3ba65dfa3f7070c42929aa7edecea434, type: 3}
   panelCream: {fileID: 21300000, guid: f694247b97689f540a3d2a4388860a09, type: 3}
   panelBlue: {fileID: 21300000, guid: a9b54099befbf2a40969d2dd4b65f0bd, type: 3}
@@ -434,6 +434,8 @@ MonoBehaviour:
   iconCross: {fileID: 21300120, guid: 1eaee135ce037439d925cee5e41ce026, type: 3}
   iconFastForward: {fileID: 21300094, guid: 1eaee135ce037439d925cee5e41ce026, type: 3}
   iconWhiteStar: {fileID: 21300080, guid: 1eaee135ce037439d925cee5e41ce026, type: 3}
+  previewCircus: {fileID: 21300000, guid: ae8300340c4bcd24783e027ae39c7293, type: 3}
+  previewLuckyStrip: {fileID: 21300000, guid: 4447fe61aba60534a8b24b8c554862c5, type: 3}
   cursorDefault: {fileID: 2800000, guid: 8ea795c067613354898068091ffc7130, type: 3}
   cursorHover: {fileID: 2800000, guid: 6fdfcd4167ed5e7488584241bb671bb2, type: 3}
   cursorClick: {fileID: 2800000, guid: 44a99ee545fd8ba46a452b12c1f9378b, type: 3}
@@ -457,11 +459,17 @@ MonoBehaviour:
   splash: {fileID: 8300000, guid: 8fdcf0513ab528d4699774c709dc0cab, type: 3}
   win: {fileID: 8300000, guid: 659f37882823a3a468d2a71db0ef2efd, type: 3}
   coin: {fileID: 8300000, guid: c0bab065919cfed46a8a238b32542c5c, type: 3}
+  boing: {fileID: 8300000, guid: ec76e569cab8b1c4883adbd976da19ff, type: 3}
+  slip: {fileID: 8300000, guid: 049a13ae9c51f204a86a3a1e20e5be34, type: 3}
+  chips: {fileID: 8300000, guid: a783a35a10c64be42a8ca92c5788cef8, type: 3}
+  siren: {fileID: 8300000, guid: 4ed7c7c81651c3740b350eec757708a7, type: 3}
+  slotSpin: {fileID: 8300000, guid: 6bcc27f806b1f4e42abd26b8dff166e4, type: 3}
   litTemplate: {fileID: 2100000, guid: ac99064ba6d32b8458ffb04dedc0c5bf, type: 2}
   glowTemplate: {fileID: 2100000, guid: 802f1daff398e8f4e8940e33dc3e5d67, type: 2}
   particleMaterial: {fileID: 2100000, guid: a1db0f0f02e26324089fe34bc8d199e9, type: 2}
   waterMaterial: {fileID: 2100000, guid: c0457b73ae60ea64a91916e5bbdbb4fd, type: 2}
   skybox: {fileID: 2100000, guid: 56113b3b655ab7349bab4d7d405c258a, type: 2}
+  skyboxSunset: {fileID: 2100000, guid: 2441c79940171dc43b33badf9fe97828, type: 2}
   diceMaterial: {fileID: 2100000, guid: c5897a1fbeee208408704d20176ea03c, type: 2}
   dicePrefab: {fileID: 6801955793903224657, guid: 0d2b9188252a78b4298fb8e34d9229ee, type: 3}
   decorIsland: {fileID: 100022, guid: 9e1cb89bae143d046bb9dba32b57bed0, type: 3}
