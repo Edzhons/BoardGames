@@ -52,6 +52,9 @@ public sealed class LuckyStripController : MonoBehaviour
     float gameTime;
     Player hoveredPlayer;
     int hoveredField = -1;
+    DemoPanel demo;
+    int demoRoll;
+    bool demoEnd, finalLapShown, lastCallShown;
     bool? hoveredBet;
 
     public IReadOnlyList<Player> Players => players;
@@ -64,11 +67,13 @@ public sealed class LuckyStripController : MonoBehaviour
     public bool BetHigh => betHigh;
     public LeaderboardPanel Leaderboard => leaderboardPanel;
     public LuckyStripHud Hud => hud;
+    public DemoPanel Demo => demo;
+    public int DemoRoll => demoRoll;
 
     void Awake() => Instance = this;
     void OnDestroy() { if (Instance == this) Instance = null; Time.timeScale = 1f; WorldKit.ClearCache(); }
 
-    float NormalTimeScale => Mathf.Max(.1f, QaTimeScale);
+    float NormalTimeScale => Mathf.Max(.1f, QaTimeScale) * DemoPanel.Speed;
 
     void Start()
     {
@@ -102,6 +107,7 @@ public sealed class LuckyStripController : MonoBehaviour
         pauseMenu = new PauseMenu(hud.Canvas.transform, "HOW TO PLAY", "RESTART GAME", TogglePause,
             () => leaderboardPanel.Open(BoardGame.LuckyStrip), settingsPanel.Open,
             () => hud.OpenGuide(() => { if (paused) pauseMenu.Show(true); }), Restart, ReturnToMenu);
+        BuildDemoPanel();
         RefreshHud();
         GraphicsQuality.Apply(); // the sun, camera and sparkles were created in code after the scene loaded
         StartCoroutine(GameLoop());
@@ -219,6 +225,13 @@ public sealed class LuckyStripController : MonoBehaviour
 
     void HandleKeys()
     {
+        if (Input.GetKeyDown(DemoPanel.Hotkey)) ToggleDemo();
+        if (demo.IsOpen)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) demo.Close();
+            for (int n = 1; n <= 6; n++) if (Input.GetKeyDown(KeyCode.Alpha0 + n)) { SetDemoRoll(n); }
+            return;
+        }
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (settingsPanel.IsOpen) settingsPanel.Close();
@@ -310,12 +323,13 @@ public sealed class LuckyStripController : MonoBehaviour
         var A = CircusAssets.Get;
         cameraRig.ShowBoard();
         hud.SetBanner("PLACE YOUR BETS!");
-        hud.Toast(A.iconCoin, UiColor.Yellow, "WELCOME TO THE LUCKY STRIP!", "Bet on HIGH or LOW, then roll. Most chips after " + LuckyStripLayout.Laps + " laps wins!", 3.2f);
+        hud.Toast(A.iconCoin, UiColor.Yellow, "MOST CHIPS WINS!", "Bet on HIGH or LOW, then roll. The game ends when someone finishes " + LuckyStripLayout.Laps + " laps.", 3.2f);
         hud.SetRollState(false, "");
         yield return new WaitForSeconds(2.4f);
 
         while (!finished)
         {
+            if (demoEnd) { yield return DemoFinish(); yield break; }
             var player = players[active];
             SetActivePlayer(player);
             yield return new WaitForSeconds(.3f);
@@ -339,12 +353,14 @@ public sealed class LuckyStripController : MonoBehaviour
             {
                 rollAgain = false;
                 yield return BetAndWait(player);
+                if (demoEnd) { yield return DemoFinish(); yield break; }
                 busy = true;
                 hud.ClearDiceResult();
                 hud.SetRollState(false, player.cpu ? player.name + " rolls..." : "Rolling...");
                 int stake = Stake;
                 bool high = betHigh;
-                int forced = player.cpu ? Mathf.Max(0, QaCpuRoll) : QaForcedRolls.Count > 0 ? QaForcedRolls.Dequeue() : 0;
+                int forced = demoRoll > 0 ? demoRoll : player.cpu ? Mathf.Max(0, QaCpuRoll) : QaForcedRolls.Count > 0 ? QaForcedRolls.Dequeue() : 0;
+                demoRoll = 0;
                 int roll = 0;
                 yield return dice.Roll(v => roll = v, forced);
                 hud.ShowDiceResult(roll);
@@ -390,26 +406,27 @@ public sealed class LuckyStripController : MonoBehaviour
         rollRequested = false;
         int remembered = Array.IndexOf(LuckyStripLayout.Stakes, player.lastStake);
         stakeIndex = Mathf.Clamp(remembered < 0 ? 2 : remembered, 0, MaxStakeIndex(player));
-        if (player.cpu)
+        if (!player.cpu && !DemoPanel.AutoPlay)
         {
-            CpuBet(player);
             hud.ShowBet(true);
-            hud.SetBet(Stake, betHigh, player.chips, false);
-            hud.SetRollState(false, player.name + " places a bet...");
-            yield return new WaitForSeconds(GameSettings.MoveSpeed >= 3 ? .35f : .9f);
-            while (paused) yield return null;
-            yield break;
+            hud.SetBet(Stake, betHigh, player.chips, true);
+            waitingForRoll = true;
+            bool hotSeat = players.Count(p => !p.cpu) > 1;
+            hud.SetRollState(true, hotSeat ? player.name + ", your bet!" : "Your bet!");
+            // Auto play can be switched on from the demo tools while a human is deciding
+            while (!rollRequested && !demoEnd && !DemoPanel.AutoPlay) yield return null;
+            waitingForRoll = false;
+            hoveredBet = null;
+            hud.SetRollState(false, "");
+            if (rollRequested || demoEnd) { player.lastStake = Stake; yield break; }
         }
+        if (demoEnd) yield break;
+        CpuBet(player);
         hud.ShowBet(true);
-        hud.SetBet(Stake, betHigh, player.chips, true);
-        waitingForRoll = true;
-        bool hotSeat = players.Count(p => !p.cpu) > 1;
-        hud.SetRollState(true, hotSeat ? player.name + ", your bet!" : "Your bet!");
-        while (!rollRequested) yield return null;
-        waitingForRoll = false;
-        hoveredBet = null;
-        player.lastStake = Stake;
-        hud.SetRollState(false, "");
+        hud.SetBet(Stake, betHigh, player.chips, false);
+        hud.SetRollState(false, player.name + (player.cpu ? "" : " (auto)") + " places a bet...");
+        yield return new WaitForSeconds(GameSettings.MoveSpeed >= 3 ? .35f : .9f);
+        while (paused) yield return null;
     }
 
     /// <summary>The CPU bets more when it is rich or behind in the race, and sometimes skips betting.</summary>
@@ -515,7 +532,7 @@ public sealed class LuckyStripController : MonoBehaviour
         AddChips(p, LuckyStripLayout.Payday);
         GameAudio.Play(A.good, .9f);
         RaceFx.Burst(p.view.transform.position + Vector3.up, new Color32(255, 220, 80, 255), new Color32(255, 140, 60, 255), 36, 4f);
-        hud.Toast(A.iconFlag, UiColor.Orange, "PAYDAY!", p.name + " passes START: +" + LuckyStripLayout.Payday + " chips. Last lap!", 1.6f);
+        hud.Toast(A.iconFlag, UiColor.Orange, "PAYDAY!", p.name + " passes START: +" + LuckyStripLayout.Payday + " chips and starts the final lap.", 1.6f);
         yield return new WaitForSeconds(.3f);
     }
 
@@ -686,6 +703,130 @@ public sealed class LuckyStripController : MonoBehaviour
     {
         if (hud == null) return;
         hud.UpdateRoster(players, active);
+        UpdateFinalLap();
+    }
+
+    /// <summary>Warns everyone once the leader starts the last lap, and again when they could finish with one roll.</summary>
+    void UpdateFinalLap()
+    {
+        if (finished || players.Count == 0) return;
+        var leader = players.OrderByDescending(p => p.progress).First();
+        if (!lastCallShown && leader.progress >= LuckyStripLayout.FinishStep - 6)
+        {
+            lastCallShown = finalLapShown = true;
+            hud.ShowFinalLap("LAST CALL!", leader.name + " can finish with the next roll. Then the richest player wins!");
+        }
+        else if (!finalLapShown && leader.progress >= LuckyStripLayout.FieldCount * (LuckyStripLayout.Laps - 1))
+        {
+            finalLapShown = true;
+            hud.ShowFinalLap("FINAL LAP!", leader.name + " is on the last lap. When someone finishes, the richest player wins!");
+        }
+    }
+
+    // ── Demo tools (F10) ───────────────────────────────────────────────────────
+    void BuildDemoPanel()
+    {
+        var rollItems = new DemoPanel.Item[6];
+        for (int n = 1; n <= 6; n++)
+        {
+            int value = n;
+            rollItems[n - 1] = DemoPanel.Button(value.ToString(), () => SetDemoRoll(value), UiColor.Orange, () => demoRoll == value);
+        }
+        DemoPanel.Item Land(StripField kind, string caption) => DemoPanel.Button(caption, () => DemoLandOn(kind), LuckyStripLayout.BadgeColor(kind), null, true);
+        demo = new DemoPanel(hud.Canvas.transform, CloseDemo)
+            .Row("NEXT ROLL", rollItems)
+            .Row("LAND ON", Land(StripField.Jackpot, "JACKPOT"), Land(StripField.Lucky7, "LUCKY 7"), Land(StripField.Slot, "SLOT"), Land(StripField.Cash, "CASH"))
+            .Row("", Land(StripField.Bust, "BUST"), Land(StripField.Police, "POLICE"), Land(StripField.Tax, "TAX"))
+            .Row("CHIPS", DemoPanel.Button("+100", () => DemoChips(100), UiColor.Green, null, true), DemoPanel.Button("−100", () => DemoChips(-100), UiColor.Red, null, true),
+                DemoPanel.Button("+1000", () => DemoChips(1000), UiColor.Yellow, null, true))
+            .Row("JUMP TO", DemoPanel.Button("FINAL LAP", DemoFinalLap, UiColor.Purple, null, true),
+                DemoPanel.Button("FINISH LINE", DemoFinishLine, UiColor.Purple, null, true),
+                DemoPanel.Button("END NOW", DemoEndNow, UiColor.Red, null, true))
+            .Row("SPEED", DemoPanel.SpeedItems(() => demo.SetStatus("Game speed " + DemoPanel.Speed + "× (kept until you close the game).")))
+            .Row("AUTO PLAY", DemoPanel.AutoPlayItems(() => demo.SetStatus(DemoPanel.AutoPlay ? "The CPU bets and rolls for every player." : "You play your own turns again.")));
+    }
+
+    public void ToggleDemo()
+    {
+        if (demo.IsOpen) { demo.Close(); return; }
+        if (paused || finished || hud.GuideOpen) return;
+        paused = true;
+        Time.timeScale = 0f;
+        ClearHover();
+        demo.Open(!busy, "Player: " + players[active].name + ". Keys 1–6 pick the next roll, F10 closes.");
+    }
+
+    void CloseDemo()
+    {
+        paused = false;
+        Time.timeScale = NormalTimeScale;
+    }
+
+    void SetDemoRoll(int value)
+    {
+        demoRoll = demoRoll == value ? 0 : value;
+        demo.SetStatus(demoRoll == 0 ? "The next roll is random again." : "The next roll will be a " + demoRoll + ".");
+    }
+
+    void DemoChips(int amount)
+    {
+        var p = players[active];
+        AddChips(p, Mathf.Max(-p.chips, amount));
+        demo.SetStatus(p.name + " now has " + p.chips + " chips.");
+    }
+
+    /// <summary>Sets up the next roll so the active player lands on the next field of a kind (moving them closer first if it is far away).</summary>
+    void DemoLandOn(StripField kind)
+    {
+        var p = players[active];
+        for (int step = 1; p.progress + step < LuckyStripLayout.FinishStep; step++)
+        {
+            if (LuckyStripLayout.FieldAt(LuckyStripLayout.FieldIndex(p.progress + step)) != kind) continue;
+            int target = p.progress + step;
+            if (step > 6) { QaPlace(active, target - 3); step = 3; }
+            demoRoll = step;
+            demo.SetStatus("Roll a " + step + " to land on " + LuckyStripLayout.Title(kind) + " (field " + LuckyStripLayout.FieldIndex(target) + "). Close and roll!");
+            return;
+        }
+        demo.SetStatus("There is no " + LuckyStripLayout.Title(kind) + " field left before the finish.");
+    }
+
+    void DemoFinalLap()
+    {
+        // Everyone moves to the start of the last lap, keeping their order
+        int lapStart = LuckyStripLayout.FieldCount * (LuckyStripLayout.Laps - 1);
+        for (int i = 0; i < players.Count; i++)
+            if (players[i].progress < lapStart) QaPlace(i, lapStart + Mathf.Min(players[i].progress, 4));
+        demo.SetStatus("Everyone is on the final lap.");
+    }
+
+    void DemoFinishLine()
+    {
+        QaPlace(active, LuckyStripLayout.FinishStep - 2);
+        demoRoll = 6;
+        demo.SetStatus(players[active].name + " is 2 fields from the finish and will roll a 6. Close and roll to end the game!");
+    }
+
+    void DemoEndNow()
+    {
+        demoEnd = true;
+        demo.SetStatus("Closing the casino: the player furthest along finishes and the richest player wins.");
+        demo.Close();
+    }
+
+    /// <summary>END NOW: the player furthest along flies to the finish and the game ends as usual.</summary>
+    IEnumerator DemoFinish()
+    {
+        busy = true;
+        waitingForRoll = false;
+        hud.ShowBet(false);
+        hud.SetRollState(false, "");
+        var leader = players.OrderByDescending(p => p.progress).First();
+        foreach (var p in players) p.view.SetActive(p == leader);
+        cameraRig.Follow(leader.view.transform);
+        leader.progress = LuckyStripLayout.FinishStep;
+        yield return leader.view.Fly(Anchor(LuckyStripLayout.FinishStep), 1f, 3f);
+        yield return Finish(leader);
     }
 
     // ── Pause, camera, scenes ──────────────────────────────────────────────────

@@ -49,6 +49,9 @@ public sealed class RaceController : MonoBehaviour
     bool waitingForHuman, busy, paused, finished, rollRequested;
     float raceTime;
     int hoveredTile = -1;
+    DemoPanel demo;
+    int demoRoll;
+    bool demoEnd;
 
     public IReadOnlyList<Racer> Racers => racers;
     public int ActiveIndex => active;
@@ -56,13 +59,14 @@ public sealed class RaceController : MonoBehaviour
     public bool Finished => finished;
     public bool Paused => paused;
     public BoardLayout Layout => layout;
+    public DemoPanel Demo => demo;
 
     void Awake() => Instance = this;
     void OnDestroy() { if (Instance == this) Instance = null; Time.timeScale = 1f; WorldKit.ClearCache(); }
 
     void Start()
     {
-        Time.timeScale = 1f;
+        Time.timeScale = DemoPanel.Speed;
         GameAudio.EnsureMusic();
         CircusAssets.SetCursor(CircusAssets.Get.cursorDefault);
         layout = new BoardLayout();
@@ -90,6 +94,7 @@ public sealed class RaceController : MonoBehaviour
         pauseMenu = new PauseMenu(hud.Canvas.transform, "TILE GUIDE", "RESTART RACE", TogglePause,
             () => leaderboardPanel.Open(BoardGame.Circus), settingsPanel.Open,
             () => hud.OpenGuide(() => { if (paused) pauseMenu.Show(true); }), RestartRace, ReturnToMenu);
+        BuildDemoPanel();
         RefreshHud();
         GraphicsQuality.Apply(); // the sun, camera and sparkles were created in code after the scene loaded
         StartCoroutine(RaceLoop());
@@ -186,7 +191,7 @@ public sealed class RaceController : MonoBehaviour
 
     void Update()
     {
-        if (!finished && !paused) raceTime += Time.deltaTime;
+        if (!finished && !paused) raceTime += Time.deltaTime / DemoPanel.Speed;
         hud?.SetTimer(raceTime);
         HandleKeys();
         UpdateHover();
@@ -229,6 +234,13 @@ public sealed class RaceController : MonoBehaviour
 
     void HandleKeys()
     {
+        if (Input.GetKeyDown(DemoPanel.Hotkey)) ToggleDemo();
+        if (demo.IsOpen)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) demo.Close();
+            for (int n = 1; n <= 6; n++) if (Input.GetKeyDown(KeyCode.Alpha0 + n)) SetDemoRoll(n);
+            return;
+        }
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (settingsPanel.IsOpen) settingsPanel.Close();
@@ -271,6 +283,7 @@ public sealed class RaceController : MonoBehaviour
 
         while (!finished)
         {
+            if (demoEnd) { yield return DemoFinish(); yield break; }
             var racer = racers[active];
             SetActiveRacer(racer);
             yield return new WaitForSeconds(.35f);
@@ -291,11 +304,13 @@ public sealed class RaceController : MonoBehaviour
             do
             {
                 yield return WaitForRollTrigger(racer);
+                if (demoEnd) { yield return DemoFinish(); yield break; }
                 int value = 0;
                 busy = true;
                 hud.ClearDiceResult();
                 hud.SetRollState(false, racer.cpu ? racer.name + " rolls..." : "Rolling...");
-                int forced = QaForcedRolls.Count > 0 ? QaForcedRolls.Dequeue() : 0;
+                int forced = demoRoll > 0 ? demoRoll : QaForcedRolls.Count > 0 ? QaForcedRolls.Dequeue() : 0;
+                demoRoll = 0;
                 yield return dice.Roll(v => value = v, forced);
                 hud.ShowDiceResult(value);
                 racer.turns++;
@@ -334,19 +349,21 @@ public sealed class RaceController : MonoBehaviour
     IEnumerator WaitForRollTrigger(Racer racer)
     {
         rollRequested = false;
-        if (racer.cpu)
+        if (!racer.cpu && !DemoPanel.AutoPlay)
         {
-            hud.SetRollState(false, racer.name + " is thinking...");
-            yield return new WaitForSeconds(GameSettings.MoveSpeed >= 3 ? .3f : .8f);
-            while (paused) yield return null;
-            yield break;
+            waitingForHuman = true;
+            bool hotSeat = racers.Count(r => !r.cpu) > 1;
+            hud.SetRollState(true, hotSeat ? racer.name + ", your turn!" : "Your turn!");
+            // Auto play can be switched on from the demo tools while a human is deciding
+            while (!rollRequested && !demoEnd && !DemoPanel.AutoPlay) yield return null;
+            waitingForHuman = false;
+            hud.SetRollState(false, "");
+            if (rollRequested || demoEnd) yield break;
         }
-        waitingForHuman = true;
-        bool hotSeat = racers.Count(r => !r.cpu) > 1;
-        hud.SetRollState(true, hotSeat ? racer.name + ", your turn!" : "Your turn!");
-        while (!rollRequested) yield return null;
-        waitingForHuman = false;
-        hud.SetRollState(false, "");
+        if (demoEnd) yield break;
+        hud.SetRollState(false, racer.name + (racer.cpu ? "" : " (auto)") + " is thinking...");
+        yield return new WaitForSeconds(GameSettings.MoveSpeed >= 3 ? .3f : .8f);
+        while (paused) yield return null;
     }
 
     void RequestRoll()
@@ -602,7 +619,7 @@ public sealed class RaceController : MonoBehaviour
     {
         if (finished) return;
         paused = !paused;
-        Time.timeScale = paused ? 0f : 1f;
+        Time.timeScale = paused ? 0f : DemoPanel.Speed;
         if (paused) { pauseMenu.Show(true); GameAudio.Play(CircusAssets.Get.toggle, .8f); }
         else { pauseMenu.Show(false); settingsPanel.Close(); leaderboardPanel.Close(); hud.CloseGuide(); }
         hud.HideTooltip();
@@ -613,13 +630,89 @@ public sealed class RaceController : MonoBehaviour
         if (paused || finished) return;
         paused = true;
         Time.timeScale = 0f;
-        hud.OpenGuide(() => { paused = false; Time.timeScale = 1f; });
+        hud.OpenGuide(() => { paused = false; Time.timeScale = DemoPanel.Speed; });
     }
 
     void ToggleCamera()
     {
         GameSettings.CameraFollow = !GameSettings.CameraFollow;
         hud.Toast(CircusAssets.Get.iconPeople, UiColor.Blue, GameSettings.CameraFollow ? "CAMERA: FOLLOW RACER" : "CAMERA: WHOLE BOARD", "Press C to switch views.", 1.2f);
+    }
+
+    // ── Demo tools (F10) ───────────────────────────────────────────────────────
+    void BuildDemoPanel()
+    {
+        var rollItems = new DemoPanel.Item[6];
+        for (int n = 1; n <= 6; n++)
+        {
+            int value = n;
+            rollItems[n - 1] = DemoPanel.Button(value.ToString(), () => SetDemoRoll(value), UiColor.Orange, () => demoRoll == value);
+        }
+        demo = new DemoPanel(hud.Canvas.transform, CloseDemo)
+            .Row("NEXT ROLL", rollItems)
+            .Row("JUMP TO", DemoPanel.Button("HALFWAY", () => DemoPlace(layout.Finish / 2), UiColor.Purple, null, true),
+                DemoPanel.Button("NEAR FINISH", DemoNearFinish, UiColor.Purple, null, true),
+                DemoPanel.Button("END NOW", DemoEndNow, UiColor.Red, null, true))
+            .Row("SPEED", DemoPanel.SpeedItems(() => demo.SetStatus("Game speed " + DemoPanel.Speed + "× (kept until you close the game).")))
+            .Row("AUTO PLAY", DemoPanel.AutoPlayItems(() => demo.SetStatus(DemoPanel.AutoPlay ? "The CPU rolls for every racer." : "You roll your own turns again.")));
+    }
+
+    public void ToggleDemo()
+    {
+        if (demo.IsOpen) { demo.Close(); return; }
+        if (paused || finished || hud.GuideOpen) return;
+        paused = true;
+        Time.timeScale = 0f;
+        hud.HideTooltip();
+        demo.Open(!busy, "Racer: " + racers[active].name + ". Keys 1–6 pick the next roll, F10 closes.");
+    }
+
+    void CloseDemo()
+    {
+        paused = false;
+        Time.timeScale = DemoPanel.Speed;
+    }
+
+    void SetDemoRoll(int value)
+    {
+        demoRoll = demoRoll == value ? 0 : value;
+        demo.SetStatus(demoRoll == 0 ? "The next roll is random again." : "The next roll will be a " + demoRoll + ".");
+    }
+
+    void DemoPlace(int tile)
+    {
+        var racer = racers[active];
+        racer.tile = Mathf.Clamp(tile, 0, layout.Finish - 1);
+        PlaceAllRacers();
+        RefreshHud();
+        demo.SetStatus(racer.name + " moved to island " + racer.tile + ".");
+    }
+
+    void DemoNearFinish()
+    {
+        DemoPlace(layout.Finish - 2);
+        demoRoll = 6;
+        demo.SetStatus(racers[active].name + " is 2 islands from the finish and will roll a 6. Close and roll to win!");
+    }
+
+    void DemoEndNow()
+    {
+        demoEnd = true;
+        demo.Close();
+    }
+
+    /// <summary>END NOW: the racer furthest ahead flies to the finish and wins.</summary>
+    IEnumerator DemoFinish()
+    {
+        busy = true;
+        waitingForHuman = false;
+        hud.SetRollState(false, "");
+        var leader = racers.OrderByDescending(r => r.tile).First();
+        for (int i = 0; i < racers.Count; i++) racers[i].view.SetActive(racers[i] == leader);
+        cameraRig.Follow(leader.view.transform);
+        leader.tile = layout.Finish;
+        yield return leader.view.Fly(StandPosition(leader, layout.Finish), 1.2f, 3.5f);
+        yield return Win(leader);
     }
 
     void RestartRace()
