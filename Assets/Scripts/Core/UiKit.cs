@@ -114,6 +114,9 @@ public static class UiKit
         return text;
     }
 
+    /// <summary>Baloo 2's heavy face makes the same outline width look thinner than in the old font.</summary>
+    const float OutlineBoost = 1.35f;
+
     static readonly Dictionary<string, Material> outlineMaterials = new Dictionary<string, Material>();
 
     /// <summary>
@@ -130,7 +133,7 @@ public static class UiKit
         {
             material = new Material(font.material) { name = font.name + " Outline " + width };
             material.EnableKeyword("OUTLINE_ON");
-            material.SetFloat(ShaderUtilities.ID_OutlineWidth, width);
+            material.SetFloat(ShaderUtilities.ID_OutlineWidth, Mathf.Min(1f, width * OutlineBoost));
             material.SetColor(ShaderUtilities.ID_OutlineColor, c);
             ShaderUtilities.UpdateShaderRatios(material);
             outlineMaterials[key] = material;
