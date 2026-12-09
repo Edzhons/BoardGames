@@ -43,7 +43,7 @@ public sealed class RaceController : MonoBehaviour
     RaceHud hud;
     SettingsPanel settingsPanel;
     LeaderboardPanel leaderboardPanel;
-    GameObject pausePage;
+    PauseMenu pauseMenu;
     readonly List<Racer> racers = new List<Racer>();
     int active;
     bool waitingForHuman, busy, paused, finished, rollRequested;
@@ -83,11 +83,13 @@ public sealed class RaceController : MonoBehaviour
         hud = new RaceHud(this);
         hud.Build(racers, dice.Texture, layout.Finish, RequestRoll, TogglePause, ToggleCamera, OpenGuide);
         hud.OnRaceAgain = RestartRace;
-        hud.OnLeaderboard = () => leaderboardPanel.Open(lastRank);
+        hud.OnLeaderboard = () => leaderboardPanel.Open(BoardGame.Circus, lastRank);
         hud.OnMainMenu = ReturnToMenu;
-        settingsPanel = new SettingsPanel(hud.Canvas.transform, () => { if (paused) pausePage.SetActive(true); });
-        leaderboardPanel = new LeaderboardPanel(hud.Canvas.transform, () => { if (paused) pausePage.SetActive(true); });
-        BuildPauseMenu();
+        settingsPanel = new SettingsPanel(hud.Canvas.transform, () => { if (paused) pauseMenu.Show(true); });
+        leaderboardPanel = new LeaderboardPanel(hud.Canvas.transform, () => { if (paused) pauseMenu.Show(true); });
+        pauseMenu = new PauseMenu(hud.Canvas.transform, "TILE GUIDE", "RESTART RACE", TogglePause,
+            () => leaderboardPanel.Open(BoardGame.Circus), settingsPanel.Open,
+            () => hud.OpenGuide(() => { if (paused) pauseMenu.Show(true); }), RestartRace, ReturnToMenu);
         RefreshHud();
         GraphicsQuality.Apply(); // the sun, camera and sparkles were created in code after the scene loaded
         StartCoroutine(RaceLoop());
@@ -577,7 +579,7 @@ public sealed class RaceController : MonoBehaviour
 
         int seconds = Mathf.CeilToInt(raceTime);
         int score = LeaderboardStore.CalculateScore(seconds, winner.badTiles, winner.turns);
-        lastRank = LeaderboardStore.Add(new LeaderboardStore.Entry
+        lastRank = LeaderboardStore.Add(BoardGame.Circus, new LeaderboardStore.Entry
         {
             name = winner.name, character = winner.character, score = score, seconds = seconds,
             badTiles = winner.badTiles, turns = winner.turns, racers = racers.Count, cpu = winner.cpu
@@ -596,29 +598,13 @@ public sealed class RaceController : MonoBehaviour
     }
 
     // ── Pause menu ─────────────────────────────────────────────────────────────
-    void BuildPauseMenu()
-    {
-        var A = CircusAssets.Get;
-        pausePage = UiKit.Overlay(hud.Canvas.transform, "Pause menu", new Color(.06f, .03f, .1f, .66f)).gameObject;
-        UiKit.Panel(pausePage.transform, "Pause card", A.panelYellow, new Vector2(0, -30), new Vector2(640, 820));
-        UiKit.Ribbon(pausePage.transform, "PAUSED", new Vector2(0, 360), 620, 60);
-        float y = 230;
-        UiKit.Button(pausePage.transform, "CONTINUE", UiColor.Green, new Vector2(0, y), new Vector2(440, 92), TogglePause, 38, "Pause continue"); y -= 104;
-        UiKit.Button(pausePage.transform, "LEADERBOARD", UiColor.Blue, new Vector2(0, y), new Vector2(440, 92), () => { pausePage.SetActive(false); leaderboardPanel.Open(); }, 36, "Pause leaderboard"); y -= 104;
-        UiKit.Button(pausePage.transform, "SETTINGS", UiColor.Purple, new Vector2(0, y), new Vector2(440, 92), () => { pausePage.SetActive(false); settingsPanel.Open(); }, 38, "Pause settings"); y -= 104;
-        UiKit.Button(pausePage.transform, "TILE GUIDE", UiColor.Teal, new Vector2(0, y), new Vector2(440, 92), () => { pausePage.SetActive(false); hud.OpenGuide(() => { if (paused) pausePage.SetActive(true); }); }, 38, "Pause guide"); y -= 104;
-        UiKit.Button(pausePage.transform, "RESTART RACE", UiColor.Orange, new Vector2(0, y), new Vector2(440, 92), RestartRace, 36, "Pause restart"); y -= 104;
-        UiKit.Button(pausePage.transform, "MAIN MENU", UiColor.Red, new Vector2(0, y), new Vector2(440, 92), ReturnToMenu, 38, "Pause main menu");
-        pausePage.SetActive(false);
-    }
-
     public void TogglePause()
     {
         if (finished) return;
         paused = !paused;
         Time.timeScale = paused ? 0f : 1f;
-        if (paused) { pausePage.SetActive(true); pausePage.transform.SetAsLastSibling(); GameAudio.Play(CircusAssets.Get.toggle, .8f); }
-        else { pausePage.SetActive(false); settingsPanel.Close(); leaderboardPanel.Close(); hud.CloseGuide(); }
+        if (paused) { pauseMenu.Show(true); GameAudio.Play(CircusAssets.Get.toggle, .8f); }
+        else { pauseMenu.Show(false); settingsPanel.Close(); leaderboardPanel.Close(); hud.CloseGuide(); }
         hud.HideTooltip();
     }
 
