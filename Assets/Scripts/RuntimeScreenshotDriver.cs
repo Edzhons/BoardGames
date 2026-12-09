@@ -252,6 +252,8 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         yield return LeaderboardTabsAndReset();
         yield return LuckyStripScenario();
         yield return LuckyStripHotSeat();
+        yield return LuckyStripDemoTools();
+        yield return CircusDemoTools();
         yield return LuckyStripCpuGame();
     }
 
@@ -516,6 +518,121 @@ public sealed class RuntimeScreenshotDriver : MonoBehaviour
         Click("Pause button");
         yield return WaitSeconds(.2f);
         Click("Pause main menu");
+        yield return WaitForScene("MainMenu");
+        yield return WaitSeconds(.5f);
+    }
+
+    // ── Demo tools (F10): show a whole game to an audience in a minute ────────
+    IEnumerator LuckyStripDemoTools()
+    {
+        yield return OpenSelection(BoardGame.LuckyStrip, 3, false);
+        FindFirstObjectByType<ChooseCharacterScript>().Play();
+        yield return WaitForScene("LuckyStrip");
+        var game = LuckyStripController.Instance;
+        Check(FindObjectsByType<TextMeshProUGUI>(FindObjectsSortMode.None).Any(t => t.text == "MOST CHIPS WINS"), "The players card says that the most chips wins");
+        yield return WaitUntil(() => MyRoll(game), 15f);
+        Check(game.Hud.LeaderIndex == -1, "Nobody gets the leader trophy while everyone has the same chips");
+
+        game.ToggleDemo();
+        yield return WaitSeconds(.3f);
+        Check(game.Demo.IsOpen && Mathf.Approximately(Time.timeScale, 0f), "F10 opens the demo tools and pauses the game");
+        yield return Capture("32-demo-tools");
+        Click("Demo 5");
+        Check(game.DemoRoll == 5, "Demo tools: picking 5 sets the next roll");
+        Click("Demo 5");
+        Check(game.DemoRoll == 0, "Demo tools: picking the same value again makes the roll random");
+        Click("Demo +1000");
+        yield return WaitSeconds(.5f);
+        Check(game.Players[0].chips == LuckyStripLayout.StartChips + 1000, "Demo tools: +1000 gives the player chips");
+        Check(game.Hud.LeaderIndex == 0 && game.Hud.RowOrder[0] == 0, "The richest player gets the trophy and the top row");
+        Click("Demo FINAL LAP");
+        int lapStart = LuckyStripLayout.FieldCount * (LuckyStripLayout.Laps - 1);
+        Check(game.Players.All(p => p.progress >= lapStart && p.progress < LuckyStripLayout.FinishStep), "Demo tools: FINAL LAP moves everyone to the last lap");
+        Check(game.Hud.FinalLapText.Contains("FINAL LAP"), "The final lap banner appears when the leader starts the last lap");
+        Click("Demo SLOT");
+        var me = game.Players[0];
+        Check(game.DemoRoll >= 1 && game.DemoRoll <= 6 && LuckyStripLayout.FieldAt(LuckyStripLayout.FieldIndex(me.progress + game.DemoRoll)) == StripField.Slot,
+            "Demo tools: LAND ON sets up a roll that reaches the slot machine");
+        Click("Demo 2×");
+        Click("Demo close");
+        yield return WaitSeconds(.4f);
+        Check(!game.Demo.IsOpen && !game.Paused && Mathf.Approximately(Time.timeScale, 2f), "Closing the demo tools resumes the game at the chosen speed");
+        yield return Capture("33-final-lap-banner");
+        Click("Roll dice");
+        yield return WaitUntil(() => game.Hud.SlotOpen, 15f);
+        Check(game.Hud.SlotOpen, "The demo roll lands the player on the slot machine");
+
+        // Auto play: the CPU takes the player's turns too
+        yield return WaitUntil(() => !game.Busy && !game.Hud.SlotOpen, 20f);
+        int turns = me.turns;
+        game.ToggleDemo();
+        Click("Demo ON: CPU PLAYS FOR YOU");
+        Click("Demo close");
+        yield return WaitUntil(() => me.turns > turns + 1 || game.Finished, 60f);
+        Check(me.turns > turns + 1 || game.Finished, "Auto play takes the player's turns without any clicks");
+
+        // FINISH LINE + a forced 6 ends the game in one roll
+        if (!game.Finished)
+        {
+            game.ToggleDemo();
+            Click("Demo OFF");
+            Click("Demo 1×");
+            Click("Demo close");
+            yield return WaitUntil(() => MyRoll(game) || game.Finished, 60f);
+        }
+        if (!game.Finished)
+        {
+            game.ToggleDemo();
+            Click("Demo FINISH LINE");
+            Check(me.progress == LuckyStripLayout.FinishStep - 2 && game.DemoRoll == 6, "Demo tools: FINISH LINE puts the player 2 fields from the end with a 6 ready");
+            Check(game.Hud.FinalLapText.Contains("LAST CALL"), "The last call banner appears when someone can finish with one roll");
+            Click("Demo close");
+            int saved = LeaderboardStore.Load(BoardGame.LuckyStrip).Count;
+            Click("Roll dice");
+            yield return WaitUntil(() => Active("Lucky Strip HUD/Victory page"), 30f);
+            Check(game.Finished && me.Finished && LeaderboardStore.Load(BoardGame.LuckyStrip).Count == saved + 1, "The game ends after the FINISH LINE roll and the result is saved");
+            yield return WaitSeconds(.8f);
+            yield return Capture("34-demo-finish");
+        }
+        DemoPanel.Speed = 1f; DemoPanel.AutoPlay = false;
+        Click("Victory main menu");
+        yield return WaitForScene("MainMenu");
+        yield return WaitSeconds(.5f);
+
+        // END NOW from the very first turn
+        yield return OpenSelection(BoardGame.LuckyStrip, 2, false);
+        FindFirstObjectByType<ChooseCharacterScript>().Play();
+        yield return WaitForScene("LuckyStrip");
+        game = LuckyStripController.Instance;
+        yield return WaitUntil(() => MyRoll(game), 15f);
+        game.ToggleDemo();
+        Click("Demo END NOW");
+        yield return WaitUntil(() => Active("Lucky Strip HUD/Victory page"), 30f);
+        Check(game.Finished && game.Players.Count(p => p.Finished) == 1, "Demo tools: END NOW ends the game straight away");
+        Click("Victory main menu");
+        yield return WaitForScene("MainMenu");
+        yield return WaitSeconds(.5f);
+    }
+
+    IEnumerator CircusDemoTools()
+    {
+        yield return OpenSelection(BoardGame.Circus, 3, false);
+        FindFirstObjectByType<ChooseCharacterScript>().Play();
+        yield return WaitForScene("Circus");
+        var race = RaceController.Instance;
+        yield return WaitUntil(() => race.WaitingForHuman && race.ActiveIndex == 0, 20f);
+        race.ToggleDemo();
+        yield return WaitSeconds(.3f);
+        Check(race.Demo.IsOpen && Mathf.Approximately(Time.timeScale, 0f), "Circus: F10 opens the demo tools and pauses the race");
+        Click("Demo NEAR FINISH");
+        Check(race.Racers[0].tile == race.Layout.Finish - 2, "Circus demo tools: NEAR FINISH moves the player next to the finish");
+        Click("Demo close");
+        yield return WaitSeconds(.3f);
+        Click("Roll dice");
+        yield return WaitUntil(() => race.Finished, 20f);
+        Check(race.Finished && race.Racers[0].tile >= race.Layout.Finish, "Circus: the forced 6 after NEAR FINISH wins the race");
+        yield return WaitSeconds(3f);
+        Click("Victory main menu");
         yield return WaitForScene("MainMenu");
         yield return WaitSeconds(.5f);
     }

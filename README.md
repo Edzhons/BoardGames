@@ -33,11 +33,14 @@ You choose the game, your character, your name, the number of players and CPU or
 
 ### Rules
 
+**The player with the most chips wins.** The game ends as soon as someone finishes 2 laps, so the laps are the clock and the bets are how you win.
+
 - Everyone starts on **START** with **500 chips**.
 - Every turn you first **bet**: choose 0, 25, 50, 100 or 200 chips and **HIGH (4–6)** or **LOW (1–3)**. Then roll. A right guess wins your bet, a wrong one loses it.
 - You then move as many fields as the dice shows, clockwise around the board.
 - Passing **START** pays **+100 chips** (payday).
-- The first player to finish **2 laps** ends the game and gets the **VIP bonus of +200 chips**. Then the player with the **most chips wins**.
+- The first player to finish **2 laps** ends the game and gets the **VIP bonus of +200 chips**. Then the player with the **most chips wins** (on a tie, the one further along).
+- The players card is sorted by chips and the current leader has a trophy. A **FINAL LAP** banner appears when the leader starts the last lap, and **LAST CALL** when someone can finish with one roll.
 - Players with no chips left can still play, but can't bet.
 
 ### Fields
@@ -90,6 +93,21 @@ score = 1000 − 2 × seconds − 75 × bad islands − 10 × turns   (minimum 5
 
 Hover over any field or player to see what it does.
 
+### Demo tools (F10)
+
+To show a game to an audience without playing for several minutes, press **F10** during a game. This hidden panel isn't listed in the in-game hints. The game waits while it's open, and F10 or Esc closes it.
+
+| Tool | What it does |
+| --- | --- |
+| Next roll 1–6 (or keys 1–6) | The next dice roll shows this number |
+| Land on *(Lucky Strip)* | Sets up the next roll so the current player lands on a Jackpot, Lucky 7, slot machine, cash, bust, police or tax field |
+| Chips *(Lucky Strip)* | +100, −100 or +1000 chips for the current player |
+| Jump to | Final lap / halfway (everyone or the current player), the finish line (2 fields from the end with a 6 ready), or **END NOW** |
+| Speed | Play at 1×, 2× or 4× speed |
+| Auto play | The CPU bets and rolls for you too |
+
+A quick demo: press F10, choose **FINAL LAP**, close the panel and play a round, then press F10, choose **FINISH LINE** and roll.
+
 ## Results
 
 Results are saved per game in `circusResults.json` and `luckyStripResults.json` in Unity's persistent data folder (`%USERPROFILE%\AppData\LocalLow\Edzhons\Board Games`). Results from the older *Circus Islands* version are copied over automatically the first time.
@@ -104,6 +122,7 @@ Results are saved per game in `circusResults.json` and `luckyStripResults.json` 
 | ![Lucky Strip victory](Docs/screenshots/27-lucky-strip-victory.png) | ![Leaderboard tabs](Docs/screenshots/15-leaderboard-lucky-strip.png) |
 | ![Reset results](Docs/screenshots/16-leaderboard-reset-confirm.png) | ![How to play](Docs/screenshots/25-how-to-play.png) |
 | ![Circus Islands race](Docs/screenshots/05-race-intro-overview.png) | ![Settings](Docs/screenshots/02-settings.png) |
+| ![Final lap banner](Docs/screenshots/33-final-lap-banner.png) | ![Demo tools](Docs/screenshots/32-demo-tools.png) |
 
 ## Download
 
@@ -123,7 +142,7 @@ Get `BoardGames-Windows.zip` from the [Releases](../../releases) page, unzip it 
 
 ### Automated play-test
 
-The build has a scripted QA run. It plays through the menu, settings, both leaderboard tabs and the reset, a 7-racer Circus race, a solo race over every special island, and three Lucky Strip games: a scripted one that tests every bet, rule and field, a hot-seat game, and a full 4-CPU game. It checks the results and saves screenshots:
+The build has a scripted QA run. It plays through the menu, settings, both leaderboard tabs and the reset, a 7-racer Circus race, a solo race over every special island, Lucky Strip games: a scripted one that tests every bet, rule and field, a hot-seat game, the demo tools in both games, and a full 4-CPU game. It checks the results and saves screenshots:
 
 ```
 BoardGames.exe -circusQA -qaOut C:\some\folder -screen-fullscreen 0 -screen-width 1600 -screen-height 900
