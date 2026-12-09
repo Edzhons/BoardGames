@@ -76,7 +76,7 @@ public static class LuckyStripLayout
     {
         switch (kind)
         {
-            case StripField.Start: return "Every time you pass START you get +" + Payday + " chips. After " + Laps + " laps the game ends.";
+            case StripField.Start: return "Every time you pass START you get +" + Payday + " chips. The game ends when someone finishes " + Laps + " laps.";
             case StripField.Jackpot: return "Big win! Jump " + JackpotSteps + " fields forward.";
             case StripField.Lucky7: return "Lucky you: roll again right away.";
             case StripField.Bust: return "You went bust! Walk " + BustSteps + " fields back.";

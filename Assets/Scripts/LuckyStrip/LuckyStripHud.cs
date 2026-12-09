@@ -11,7 +11,7 @@ public sealed class LuckyStripHud
 {
     sealed class PlayerRow
     {
-        public Image background, police, bar;
+        public Image background, police, bar, leader;
         public TextMeshProUGUI name, chips, lap;
         public RectTransform rect;
     }
@@ -20,7 +20,10 @@ public sealed class LuckyStripHud
     readonly CircusAssets A;
     public Canvas Canvas { get; }
     readonly List<PlayerRow> rows = new List<PlayerRow>();
-    TextMeshProUGUI turnLabel, stakeLabel, betHint;
+    TextMeshProUGUI turnLabel, stakeLabel, betHint, finalLapLine, flashText;
+    RectTransform finalLapPill;
+    float cardHeight;
+    Coroutine rowMover, flashRoutine;
     RectTransform turnRibbon, betPanel;
     Button highButton, lowButton, stakeDown, stakeUp;
     GameObject slotPage;
@@ -43,6 +46,12 @@ public sealed class LuckyStripHud
     public bool BetPanelOpen => betPanel.gameObject.activeSelf;
     public bool SlotOpen => slotPage.activeSelf;
     public string ToastTitle => toast.Title;
+    public string FinalLapText => finalLapPill.gameObject.activeSelf ? finalLapLine.text : "";
+    /// <summary>Index of the player marked as the current leader, or -1 when nobody is ahead.</summary>
+    public int LeaderIndex { get; private set; } = -1;
+    /// <summary>Player indices from the top row of the card down.</summary>
+    public IReadOnlyList<int> RowOrder => rowOrder;
+    readonly List<int> rowOrder = new List<int>();
 
     public LuckyStripHud(MonoBehaviour host)
     {
@@ -57,11 +66,11 @@ public sealed class LuckyStripHud
         var root = Canvas.transform;
 
         // ── Players card (top left) ────────────────────────────────────────────
-        float cardHeight = 96 + players.Count * 92;
+        cardHeight = 96 + players.Count * 92;
         var card = UiKit.Image(root, "Players card", A.panelYellow, Color.white, Vector2.zero, new Vector2(450, cardHeight), true, 2.2f);
         UiKit.Anchor((RectTransform)card.transform, new Vector2(0, 1), new Vector2(22, -22));
         HudFx.DropShadow(card);
-        UiKit.OutlinedText(card.transform, "HIGH ROLLERS", 34, new Color32(255, 236, 120, 255), new Vector2(0, cardHeight * .5f - 46), new Vector2(400, 50));
+        UiKit.OutlinedText(card.transform, "MOST CHIPS WINS", 34, new Color32(255, 236, 120, 255), new Vector2(0, cardHeight * .5f - 46), new Vector2(400, 50));
         for (int i = 0; i < players.Count; i++) rows.Add(BuildRow(card.transform, players[i], i, cardHeight));
 
         // ── Turn ribbon (top centre) ───────────────────────────────────────────
@@ -69,6 +78,17 @@ public sealed class LuckyStripHud
         UiKit.Anchor(turnRibbon, new Vector2(.5f, 1), new Vector2(0, -14));
         turnRibbon.pivot = new Vector2(.5f, 1);
         turnLabel = turnRibbon.Find("Ribbon title").GetComponent<TextMeshProUGUI>();
+
+        // ── Final lap banner (under the turn ribbon) ───────────────────────────
+        var pill = UiKit.Image(root, "Final lap banner", A.sliderBack, new Color32(40, 16, 50, 235), Vector2.zero, new Vector2(820, 50), true);
+        finalLapPill = (RectTransform)pill.transform;
+        UiKit.Anchor(finalLapPill, new Vector2(.5f, 1), new Vector2(0, -158));
+        finalLapLine = UiKit.Text(finalLapPill, "", 24, new Color32(255, 236, 120, 255), Vector2.zero, new Vector2(790, 40), TextAlignmentOptions.Center, true, "Final lap text");
+        finalLapLine.textWrappingMode = TextWrappingModes.NoWrap; finalLapLine.enableAutoSizing = true; finalLapLine.fontSizeMin = 14; finalLapLine.fontSizeMax = 24;
+        finalLapPill.gameObject.SetActive(false);
+        flashText = UiKit.OutlinedText(root, "", 150, new Color32(255, 236, 120, 255), new Vector2(0, 60), new Vector2(1400, 200), TextAlignmentOptions.Center, .3f, "Final lap flash");
+        flashText.textWrappingMode = TextWrappingModes.NoWrap;
+        flashText.gameObject.SetActive(false);
 
         topBar = new TopBar(root, "ESC pause   SPACE roll   ←/→ bet   ↑/↓ high/low   C camera", openGuide, toggleCamera, pause);
         dice = new DicePanel(host, root, diceTexture, roll);
@@ -102,8 +122,9 @@ public sealed class LuckyStripHud
             Card(StripField.Jackpot), Card(StripField.Lucky7), Card(StripField.Slot), Card(StripField.Cash),
             Card(StripField.Bust, true), Card(StripField.Police, true), Card(StripField.Tax, true),
         };
-        guide = new GuidePage(root, "HOW TO PLAY", "Everyone starts with " + LuckyStripLayout.StartChips + " chips. After " + LuckyStripLayout.Laps + " laps the richest player wins!", cards,
-            "First to finish gets +" + LuckyStripLayout.VipBonus + " chips. Hover HIGH or LOW to see where you could land. Jumps and slides don't trigger a field.");
+        guide = new GuidePage(root, "HOW TO PLAY", "Most chips wins! Everyone starts with " + LuckyStripLayout.StartChips + " chips. The game ends as soon as someone finishes "
+            + LuckyStripLayout.Laps + " laps, so win chips while you can.", cards,
+            "The first to finish gets +" + LuckyStripLayout.VipBonus + " chips. Hover HIGH or LOW to see where you could land. Jumps and slides don't trigger a field.");
         victory = new VictoryCard(host, root, "PLAY AGAIN", () => OnPlayAgain?.Invoke(), () => OnLeaderboard?.Invoke(), () => OnMainMenu?.Invoke());
 
         fade = new ScreenFade(host, root);
@@ -132,13 +153,34 @@ public sealed class LuckyStripHud
         row.bar.type = Image.Type.Filled; row.bar.fillMethod = Image.FillMethod.Horizontal;
         row.lap = UiKit.Text(row.rect, "", 19, UiKit.SoftInk, new Vector2(140, -18), new Vector2(110, 28), TextAlignmentOptions.Center, true, "Lap");
         row.police = UiKit.Image(row.rect, "Locked up", A.iconLock, Color.white, new Vector2(178, 28), new Vector2(22, 26));
+        row.leader = UiKit.Image(row.rect, "Leader", A.medalGold != null ? A.medalGold : A.iconTrophy, Color.white, new Vector2(-186, 16), new Vector2(46, 54));
+        row.leader.preserveAspect = true;
+        row.leader.gameObject.SetActive(false);
         return row;
     }
 
+    float RowY(int slot) => cardHeight * .5f - 124 - slot * 92;
+
     public void UpdateRoster(IReadOnlyList<LuckyStripController.Player> players, int active)
     {
+        // Rows are sorted the way the game is decided: most chips first, then furthest along
+        var order = new List<int>();
+        for (int i = 0; i < players.Count && i < rows.Count; i++) order.Add(i);
+        order.Sort((a, b) => players[a].chips != players[b].chips ? players[b].chips.CompareTo(players[a].chips)
+            : players[a].progress != players[b].progress ? players[b].progress.CompareTo(players[a].progress) : a.CompareTo(b));
+        // The trophy only shows when someone has strictly more chips than everyone else
+        LeaderIndex = order.Count > 1 && players[order[0]].chips > players[order[1]].chips ? order[0] : -1;
+        bool moved = rowOrder.Count != order.Count;
+        for (int k = 0; k < order.Count && !moved; k++) moved = rowOrder[k] != order[k];
+        rowOrder.Clear(); rowOrder.AddRange(order);
+        if (moved)
+        {
+            if (rowMover != null) host.StopCoroutine(rowMover);
+            rowMover = host.StartCoroutine(MoveRows());
+        }
         for (int i = 0; i < players.Count && i < rows.Count; i++)
         {
+            rows[i].leader.gameObject.SetActive(i == LeaderIndex);
             var p = players[i]; var row = rows[i];
             row.name.text = p.name + (p.cpu ? " <size=70%><color=#9A7A55>CPU</color></size>" : "");
             row.chips.text = p.chips.ToString();
@@ -149,6 +191,55 @@ public sealed class LuckyStripHud
             row.background.sprite = isActive ? A.panelPink : A.panelCream;
             row.rect.localScale = Vector3.one * (isActive ? 1.04f : 1f);
         }
+    }
+
+    IEnumerator MoveRows()
+    {
+        var starts = new float[rows.Count];
+        for (int i = 0; i < rows.Count; i++) starts[i] = rows[i].rect.anchoredPosition.y;
+        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / .35f)
+        {
+            float e = 1f - (1f - t) * (1f - t);
+            for (int slot = 0; slot < rowOrder.Count; slot++)
+            {
+                var r = rows[rowOrder[slot]].rect;
+                r.anchoredPosition = new Vector2(r.anchoredPosition.x, Mathf.Lerp(starts[rowOrder[slot]], RowY(slot), e));
+            }
+            yield return null;
+        }
+        for (int slot = 0; slot < rowOrder.Count; slot++)
+        {
+            var r = rows[rowOrder[slot]].rect;
+            r.anchoredPosition = new Vector2(r.anchoredPosition.x, RowY(slot));
+        }
+        rowMover = null;
+    }
+
+    /// <summary>A big flash in the middle of the screen, then a banner that stays under the turn ribbon.</summary>
+    public void ShowFinalLap(string title, string line)
+    {
+        finalLapLine.text = "<b>" + title + "</b>   " + line;
+        finalLapPill.gameObject.SetActive(true);
+        host.StartCoroutine(HudFx.Punch(finalLapPill, .12f));
+        flashText.text = title;
+        if (flashRoutine != null) host.StopCoroutine(flashRoutine);
+        flashRoutine = host.StartCoroutine(Flash());
+        GameAudio.Play(A.good, 1f);
+    }
+
+    IEnumerator Flash()
+    {
+        flashText.gameObject.SetActive(true);
+        flashText.transform.SetAsLastSibling();
+        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / 1.8f)
+        {
+            float pop = t < .15f ? Mathf.Lerp(.4f, 1.1f, t / .15f) : Mathf.Lerp(1.1f, 1f, (t - .15f) / .85f);
+            flashText.rectTransform.localScale = Vector3.one * pop;
+            flashText.alpha = t < .7f ? 1f : Mathf.Lerp(1f, 0f, (t - .7f) / .3f);
+            yield return null;
+        }
+        flashText.gameObject.SetActive(false);
+        flashRoutine = null;
     }
 
     public void PunchChips(int index) { if (index >= 0 && index < rows.Count) host.StartCoroutine(HudFx.Punch(rows[index].chips.rectTransform, .25f)); }
