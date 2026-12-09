@@ -11,7 +11,7 @@ public sealed class MainMenuLeaderboardController : MonoBehaviour
         var canvas = UiKit.CreateCanvas("Main Menu Leaderboard", 90);
         panel = new LeaderboardPanel(canvas.transform, null);
         var target = GameObject.Find("LeaderboardButton");
-        if (target != null && target.TryGetComponent(out Button button)) button.onClick.AddListener(() => panel.Open());
+        if (target != null && target.TryGetComponent(out Button button)) button.onClick.AddListener(() => panel.Open(BoardGames.Selected));
         else Debug.LogWarning("Main menu Leaderboard button was not found.");
     }
 
@@ -20,5 +20,5 @@ public sealed class MainMenuLeaderboardController : MonoBehaviour
         if (panel != null && panel.IsOpen && Input.GetKeyDown(KeyCode.Escape)) panel.Close();
     }
 
-    public void Open() => panel?.Open();
+    public void Open() => panel?.Open(BoardGames.Selected);
 }

@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// Central asset registry shared by the menu and the race. It lives in Resources so runtime-built UI and
+/// Central asset registry shared by the menu and both board games. It lives in Resources so runtime-built UI and
 /// board pieces can find sprites, sounds and materials without hard scene wiring.
 /// Filled by Tools → Circus → Setup Project (see Editor/CircusProjectSetup.cs).
 /// </summary>
@@ -56,6 +56,10 @@ public sealed class CircusAssets : ScriptableObject
         iconGamepad, iconArrow, iconPlus, iconMinus, iconTrophy, iconExclamation, iconPeople, iconCheck,
         iconCross, iconFastForward, iconWhiteStar;
 
+    [Header("Game previews (character select)")]
+    public Sprite previewCircus;
+    public Sprite previewLuckyStrip;
+
     [Header("Cursors")]
     public Texture2D cursorDefault;
     public Texture2D cursorHover, cursorClick;
@@ -63,6 +67,8 @@ public sealed class CircusAssets : ScriptableObject
     [Header("Audio")]
     public AudioClip[] musicTracks = new AudioClip[0];
     public AudioClip click, hover, back, toggle, diceShake, diceHit, hop, good, bad, cannon, whoosh, splash, win, coin;
+    [Tooltip("Lucky Strip: jackpot, bust, chips, police siren and slot machine sounds")]
+    public AudioClip boing, slip, chips, siren, slotSpin;
 
     [Header("World")]
     public Material litTemplate;
@@ -70,11 +76,14 @@ public sealed class CircusAssets : ScriptableObject
     public Material particleMaterial;
     public Material waterMaterial;
     public Material skybox;
+    public Material skyboxSunset;
     public Material diceMaterial;
     public GameObject dicePrefab;
     public GameObject decorIsland;
     public Texture2D grassTexture, sandTexture, checkerTexture, stripeTexture;
     public Sprite shadowSprite, swirlSprite, glowRingSprite, cloudSprite;
+
+    public Sprite Preview(BoardGame game) => game == BoardGame.LuckyStrip ? previewLuckyStrip : previewCircus;
 
     public static void SetCursor(Texture2D texture)
     {

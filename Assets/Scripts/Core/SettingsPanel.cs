@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Settings overlay shared by the main menu and the in-race pause menu.
-/// Resolution, display mode, music/effects volume, soundtrack, texture quality, move speed and camera mode.
+/// Resolution, display mode, music/effects volume, soundtrack, graphics quality, move speed and camera mode.
 /// Every change is applied and saved immediately.
 /// </summary>
 public sealed class SettingsPanel
@@ -51,8 +51,8 @@ public sealed class SettingsPanel
         Row("MOVE SPEED", A.iconFastForward);
         speedLabel = UiKit.Selector(root.transform, new Vector2(controlX, y), 470, () => { GameSettings.MoveSpeed = Mathf.Max(0, GameSettings.MoveSpeed - 1); RefreshLabels(); }, () => { GameSettings.MoveSpeed = Mathf.Min(3, GameSettings.MoveSpeed + 1); RefreshLabels(); }, "Move speed");
         Next();
-        Row("RACE CAMERA", A.iconPeople);
-        cameraLabel = UiKit.Selector(root.transform, new Vector2(controlX, y), 470, ToggleCamera, ToggleCamera, "Race camera");
+        Row("CAMERA", A.iconPeople);
+        cameraLabel = UiKit.Selector(root.transform, new Vector2(controlX, y), 470, ToggleCamera, ToggleCamera, "Camera mode");
 
         UiKit.Button(root.transform, "RESET", UiColor.Orange, new Vector2(-190, -385), new Vector2(300, 86), () => { GameSettings.ResetToDefaults(); GameAudio.EnsureMusic(); Sync(); }, 34, "Settings reset");
         UiKit.Button(root.transform, "BACK", UiColor.Green, new Vector2(190, -385), new Vector2(300, 86), Close, 36, "Settings back");
@@ -97,7 +97,7 @@ public sealed class SettingsPanel
         trackLabel.text = GameAudio.TrackName(GameSettings.MusicTrack);
         graphicsLabel.text = GameSettings.GraphicsQualityNames[GameSettings.GraphicsQuality];
         speedLabel.text = GameSettings.MoveSpeedNames[GameSettings.MoveSpeed];
-        cameraLabel.text = GameSettings.CameraFollow ? "FOLLOW RACER" : "WHOLE BOARD";
+        cameraLabel.text = GameSettings.CameraFollow ? "FOLLOW PLAYER" : "WHOLE BOARD";
         musicValue.text = Mathf.RoundToInt(GameSettings.MusicVolume * 100) + "%";
         effectsValue.text = Mathf.RoundToInt(GameSettings.EffectsVolume * 100) + "%";
     }
